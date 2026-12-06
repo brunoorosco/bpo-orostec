@@ -141,7 +141,7 @@ function LoginForm() {
             Bem-vindo de Volta
           </h1>
           <p className="text-charcoal-light mb-8">
-            Acesse sua carteira de investimentos premium
+            Acesse suua gestão financeira
           </p>
 {/* 
           <div className="mb-6 p-4 bg-gold/10 border border-gold/30 rounded-sm">
