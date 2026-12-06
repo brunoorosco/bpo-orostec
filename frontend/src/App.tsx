@@ -48,11 +48,13 @@ import AdminPayments from "./pages/bpo/admin/AdminPayments";
 function ProtectedRoute({
   component: Component,
   adminOnly = false,
+  superAdminOnly = false,
 }: {
   component: React.ComponentType;
   adminOnly?: boolean;
+  superAdminOnly?: boolean;
 }) {
-  const { isAuthenticated, loading, error } = useAuth();
+  const { isAuthenticated, loading, error, user } = useAuth();
 
   // Se estiver carregando, mostra loading
   if (loading) {
@@ -120,6 +122,12 @@ function ProtectedRoute({
     console.log("[ProtectedRoute] adminOnly está deprecated - ignorando");
   }
 
+  const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "super_admin";
+  if (superAdminOnly && !isSuperAdmin) {
+    console.log("[ProtectedRoute] Acesso negado (superAdminOnly), redirect para /bpo/dashboard");
+    return <Redirect to="/bpo/dashboard" />;
+  }
+
   console.log("[ProtectedRoute] Renderizando componente protegido");
   return <Component />;
 }
@@ -176,10 +184,10 @@ function Router() {
         {() => <ProtectedRoute component={Reports} />}
       </Route>
       <Route path="/bpo/plans">
-        {() => <ProtectedRoute component={BpoPlans} />}
+        {() => <ProtectedRoute component={BpoPlans} superAdminOnly />}
       </Route>
       <Route path="/bpo/users">
-        {() => <ProtectedRoute component={BpoUsers} />}
+        {() => <ProtectedRoute component={BpoUsers} superAdminOnly />}
       </Route>
 
       {/* BPO Admin routes (SaaS administration) */}

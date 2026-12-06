@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { PlanController } from '../controllers/PlanController';
-import { authMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, superAdminMiddleware } from '../middlewares/authMiddleware';
 
 const planRouter = Router();
 const planController = new PlanController();
 
-// Todas as rotas requerem autenticação
-planRouter.use(authMiddleware);
+// Todas as rotas requerem autenticação + super admin (Diretoria)
+planRouter.use(authMiddleware, superAdminMiddleware);
 
 planRouter.get('/', planController.list);
 planRouter.get('/:id', planController.show);

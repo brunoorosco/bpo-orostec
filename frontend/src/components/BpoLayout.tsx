@@ -129,8 +129,9 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
     location.startsWith("/bpo/admin/");
   const [adminOpen, setAdminOpen] = useState(isAdminPage);
 
-  console.log('[BpoLayout] user data:', user, 'isAdmin:', user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "admin");
+  console.log('[BpoLayout] user data:', user, 'isAdmin:', user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "admin", 'isSuperAdmin:', user?.role === "SUPER_ADMIN" || user?.role === "super_admin");
   const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "admin";
+  const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "super_admin";
 
   const handleLogout = () => {
     logout?.();
@@ -205,8 +206,9 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
               />
             ))}
 
-            {/* Diretoria */}
-            {!sidebarCollapsed ? (
+            {/* Diretoria - visible only for SUPER_ADMIN */}
+            {isSuperAdmin && (
+              !sidebarCollapsed ? (
               <Collapsible open={diretoriaOpen} onOpenChange={setDiretoriaOpen}>
                 <CollapsibleTrigger asChild>
                   <motion.div
@@ -254,7 +256,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
                   label={`Diretoria - ${item.label}`}
                 />
               ))
-            )}
+            ))}
 
             {/* Administração - visible only for ADMIN role */}
             {isAdmin && (
