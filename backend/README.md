@@ -1,6 +1,6 @@
-# HW Capital - Backend API
+# Bdo Capital - Backend API
 
-Backend para o sistema de BPO Financeiro da HW Capital.
+Backend para o sistema de BPO Financeiro da Bdo Capital.
 
 ## 🏗️ Arquitetura
 

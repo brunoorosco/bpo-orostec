@@ -1,4 +1,4 @@
-# HW Capital — Plataforma de BPO Financeiro
+# Bdo Capital — Plataforma de BPO Financeiro
 
 Sistema SaaS de gestão financeira para terceirização de processos de negócio (BPO Financeiro), desenvolvido pela **Orostec Capital**. Oferece reconciliação bancária, fluxo de caixa, gestão de clientes e planos de assinatura com dois portais de acesso: **investimentos** (cliente) e **bpo** (operações).
 

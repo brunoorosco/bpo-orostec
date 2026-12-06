@@ -1,24 +1,11 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Clock,
-  FileText,
-  Download,
-  Upload,
-  MessageSquare,
-  TrendingUp,
-  TrendingDown,
-} from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -35,565 +22,360 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertTriangle, Check, Clock, ArrowLeft, Building2, Search } from "lucide-react";
 import { toast } from "sonner";
 import BpoLayout from "@/components/BpoLayout";
-import { maskCurrency } from "@/lib/validators";
+import { api } from "@/lib/api-client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
-// Mock data - substituir por dados reais da API
-const mockReconciliation = {
-  id: 1,
-  client: "Empresa ABC Ltda",
-  bank: "Banco do Brasil",
-  account: "12345-6",
-  period: "Janeiro 2026",
-  startBalance: 45320.00,
-  endBalance: 52180.00,
-  bankBalance: 52180.00,
-  systemBalance: 51980.00,
-  difference: 200.00,
-  transactions: 127,
-  pending: 3,
-  approved: 120,
-  rejected: 4,
-  status: "em_andamento",
-  dueDate: "2026-02-15",
-  responsible: "João Silva",
-  startDate: "2026-02-01",
-};
+interface ClientRef {
+  id: string;
+  name: string;
+}
 
-const mockPendingTransactions = [
-  {
-    id: 1,
-    date: "2026-01-28",
-    description: "TED Recebido - Cliente XYZ",
-    type: "credit",
-    amount: 15000.00,
-    status: "pending",
-    category: "Recebimento",
-    document: "TED123456",
-  },
-  {
-    id: 2,
-    date: "2026-01-29",
-    description: "Pagamento Fornecedor ABC",
-    type: "debit",
-    amount: 8500.00,
-    status: "pending",
-    category: "Fornecedor",
-    document: "BOL789012",
-  },
-  {
-    id: 3,
-    date: "2026-01-30",
-    description: "Tarifa Bancária",
-    type: "debit",
-    amount: 45.00,
-    status: "pending",
-    category: "Tarifa",
-    document: "TAR345678",
-  },
-];
+interface Reconciliation {
+  id: string;
+  clientId: string;
+  client: ClientRef;
+  bank: string;
+  account: string | null;
+  period: string;
+  startBalance: number;
+  endBalance: number | null;
+  bankBalance: number | null;
+  systemBalance: number | null;
+  difference: number | null;
+  status: string;
+  responsible: string | null;
+  startDate: string;
+  dueDate: string | null;
+  completedAt: string | null;
+  observations: string | null;
+}
 
-const mockDivergencias = [
-  {
-    id: 1,
-    date: "2026-01-25",
-    description: "Diferença de valor - Boleto 12345",
-    expectedValue: 1500.00,
-    actualValue: 1485.00,
-    difference: -15.00,
-    status: "investigating",
-    observation: "Possível desconto não registrado",
-  },
-  {
-    id: 2,
-    date: "2026-01-27",
-    description: "Lançamento duplicado - TED 67890",
-    expectedValue: 0.00,
-    actualValue: 3200.00,
-    difference: 3200.00,
-    status: "resolved",
-    observation: "Lançamento duplicado removido do sistema",
-  },
-];
+interface ReconciliationTransaction {
+  id: string;
+  reconciliationId: string;
+  date: string;
+  description: string;
+  type: "CREDIT" | "DEBIT";
+  amount: number;
+  category: string | null;
+  document: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  observation: string | null;
+}
 
-const mockTimeline = [
-  {
-    id: 1,
-    date: "2026-02-10 14:30",
-    user: "João Silva",
-    action: "Iniciou reconciliação",
-    type: "start",
-  },
-  {
-    id: 2,
-    date: "2026-02-10 15:45",
-    user: "João Silva",
-    action: "Aprovou 50 transações",
-    type: "approval",
-  },
-  {
-    id: 3,
-    date: "2026-02-10 16:20",
-    user: "Sistema",
-    action: "Identificou 3 divergências",
-    type: "alert",
-  },
-  {
-    id: 4,
-    date: "2026-02-10 17:00",
-    user: "João Silva",
-    action: "Adicionou observação na divergência #1",
-    type: "comment",
-  },
-];
+interface ReconciliationDetailData extends Reconciliation {
+  transactions: ReconciliationTransaction[];
+}
 
 export default function ReconciliationDetail() {
-  const [isTreatmentDialogOpen, setIsTreatmentDialogOpen] = useState(false);
-  const [selectedTransaction, setSelectedTransaction] = useState<any>(null);
-  const [treatmentData, setTreatmentData] = useState({
-    action: "",
-    observation: "",
-    adjustedValue: "",
+  const [loc, navigate] = useLocation();
+  const id = loc.split("/").filter(Boolean).pop() || null;
+  const queryClient = useQueryClient();
+  const [descriptionFilter, setDescriptionFilter] = useState("");
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    status: "PENDING",
+    responsible: "",
+    observations: "",
+    endBalance: "",
+    bankBalance: "",
+    systemBalance: "",
+    dueDate: "",
   });
 
-  const data = mockReconciliation;
+  const { data: reconciliation, isLoading } = useQuery<ReconciliationDetailData>({
+    queryKey: ["reconciliations", id],
+    queryFn: async () => (await api.get(`/reconciliations/${id}`)).data,
+    enabled: !!id,
+  });
 
-  const handleApprove = () => {
-    toast.success("Transação aprovada!");
+  const updateMutation = useMutation({
+    mutationFn: async (data: Partial<Reconciliation> & { endBalance?: number | null }) =>
+      (await api.put<Reconciliation>(`/reconciliations/${id}`, data)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["reconciliations"] });
+      toast.success("Conciliação atualizada!");
+      setIsEditDialogOpen(false);
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message || "Erro ao atualizar"),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!reconciliation) {
+    return (
+      <div className="text-center py-16">
+        <p className="text-charcoal">Conciliação não encontrada</p>
+        <Button variant="outline" className="mt-4 border-gold/30" onClick={() => navigate("/bpo/reconciliation")}>
+          Voltar
+        </Button>
+      </div>
+    );
+  }
+
+  const transactions = reconciliation.transactions || [];
+  const filtered = transactions.filter((t) => {
+    if (!descriptionFilter) return true;
+    const term = descriptionFilter.toLowerCase();
+    return (
+      t.description.toLowerCase().includes(term) ||
+      new Date(t.date).toLocaleDateString("pt-BR").includes(descriptionFilter) ||
+      t.category?.toLowerCase().includes(term)
+    );
+  });
+
+  const statusConfig: Record<string, { label: string; className: string; icon: typeof Clock }> = {
+    PENDING: { label: "Pendente", className: "bg-amber-100 text-amber-800 border-amber-300", icon: Clock },
+    IN_PROGRESS: { label: "Em Andamento", className: "bg-blue-100 text-blue-800 border-blue-300", icon: Search },
+    COMPLETED: { label: "Concluída", className: "bg-emerald-100 text-emerald-800 border-emerald-300", icon: Check },
+    DELAYED: { label: "Atrasada", className: "bg-red-100 text-red-800 border-red-300", icon: AlertTriangle },
   };
+  const status = statusConfig[reconciliation.status] || statusConfig.PENDING;
+  const StatusIcon = status.icon;
 
-  const handleReject = () => {
-    toast.error("Transação rejeitada!");
-  };
+  const fmt = (n: number | null | undefined) =>
+    Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-  const openTreatmentDialog = (transaction: any) => {
-    setSelectedTransaction(transaction);
-    setTreatmentData({
-      action: "",
-      observation: "",
-      adjustedValue: maskCurrency(transaction.amount.toString()),
+  const openEdit = () => {
+    setEditForm({
+      status: reconciliation.status,
+      responsible: reconciliation.responsible || "",
+      observations: reconciliation.observations || "",
+      endBalance: reconciliation.endBalance != null ? String(reconciliation.endBalance) : "",
+      bankBalance: reconciliation.bankBalance != null ? String(reconciliation.bankBalance) : "",
+      systemBalance: reconciliation.systemBalance != null ? String(reconciliation.systemBalance) : "",
+      dueDate: reconciliation.dueDate ? reconciliation.dueDate.split("T")[0] : "",
     });
-    setIsTreatmentDialogOpen(true);
+    setIsEditDialogOpen(true);
   };
 
-  const handleSubmitTreatment = () => {
-    toast.success("Tratativa registrada com sucesso!");
-    setIsTreatmentDialogOpen(false);
+  const handleUpdate = () => {
+    updateMutation.mutate({
+      status: editForm.status as any,
+      responsible: editForm.responsible || null,
+      observations: editForm.observations || null,
+      endBalance: editForm.endBalance ? parseFloat(editForm.endBalance) : null,
+      bankBalance: editForm.bankBalance ? parseFloat(editForm.bankBalance) : null,
+      systemBalance: editForm.systemBalance ? parseFloat(editForm.systemBalance) : null,
+      dueDate: editForm.dueDate || null,
+    });
   };
-
-  const progressPercentage = ((data.approved / data.transactions) * 100).toFixed(1);
 
   return (
     <BpoLayout>
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-6 flex items-center gap-4">
-          <Link href="/bpo/reconciliation">
-            <Button variant="outline" size="sm" className="border-gold/30">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Voltar
-            </Button>
-          </Link>
-          <div className="flex-1">
-            <h1 className="text-3xl md:text-4xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
-              Reconciliação Bancária
+        <Button variant="ghost" size="sm" className="mb-4 text-charcoal-light hover:text-charcoal" onClick={() => navigate("/bpo/reconciliation")}>
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Voltar para Conciliações
+        </Button>
+
+        <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold text-charcoal mb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
+              Conciliação {reconciliation.period}
             </h1>
-            <p className="text-charcoal-light mt-1">{data.client} - {data.period}</p>
+            <div className="flex items-center gap-4 text-sm text-charcoal-light">
+              <span className="flex items-center gap-1">
+                <Building2 className="w-4 h-4" />
+                {reconciliation.client?.name}
+              </span>
+              {reconciliation.responsible && (
+                <span className="flex items-center gap-1">
+                  <Clock className="w-4 h-4" />
+                  {reconciliation.responsible}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" className="border-gold/30">
-              <Download className="w-4 h-4 mr-2" />
-              Exportar
-            </Button>
-            <Button className="bg-gold hover:bg-gold-light text-emerald-dark">
-              <Upload className="w-4 h-4 mr-2" />
-              Importar Extrato
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className={`text-sm px-3 py-1 border ${status.className}`}>
+              <StatusIcon className="w-4 h-4 mr-1" />
+              {status.label}
+            </Badge>
+            <Button variant="outline" size="sm" className="border-gold/30 hover:bg-gold/10" onClick={openEdit}>
+              Editar
             </Button>
           </div>
         </div>
 
-        {/* Status Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
           <Card className="luxury-card bg-ivory border-gold/20">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-charcoal-light">Saldo Inicial</p>
-                  <p className="text-2xl font-bold text-charcoal">
-                    R$ {data.startBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </p>
-                </div>
-                <TrendingUp className="w-8 h-8 text-gold opacity-50" />
-              </div>
-            </CardContent>
+            <CardHeader className="pb-2">
+              <p className="text-sm text-charcoal-light">Saldo Inicial</p>
+              <p className="text-2xl font-bold text-charcoal">{fmt(reconciliation.startBalance)}</p>
+            </CardHeader>
           </Card>
-
           <Card className="luxury-card bg-ivory border-gold/20">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-charcoal-light">Saldo Final (Banco)</p>
-                  <p className="text-2xl font-bold text-emerald">
-                    R$ {data.bankBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </p>
-                </div>
-                <FileText className="w-8 h-8 text-emerald opacity-50" />
-              </div>
-            </CardContent>
+            <CardHeader className="pb-2">
+              <p className="text-sm text-charcoal-light">Saldo Final</p>
+              <p className={`text-2xl font-bold ${reconciliation.endBalance ? "text-charcoal" : "text-charcoal-light italic"}`}>
+                {reconciliation.endBalance != null ? fmt(reconciliation.endBalance) : "—"}
+              </p>
+            </CardHeader>
           </Card>
-
           <Card className="luxury-card bg-ivory border-gold/20">
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-charcoal-light">Saldo Final (Sistema)</p>
-                  <p className="text-2xl font-bold text-blue-600">
-                    R$ {data.systemBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </p>
-                </div>
-                <TrendingDown className="w-8 h-8 text-blue-600 opacity-50" />
-              </div>
-            </CardContent>
+            <CardHeader className="pb-2">
+              <p className="text-sm text-charcoal-light">Saldo Banco</p>
+              <p className={`text-2xl font-bold ${reconciliation.bankBalance ? "text-charcoal" : "text-charcoal-light italic"}`}>
+                {reconciliation.bankBalance != null ? fmt(reconciliation.bankBalance) : "—"}
+              </p>
+            </CardHeader>
           </Card>
-
-          <Card className={`luxury-card ${Math.abs(data.difference) > 0 ? 'bg-red-50 border-red-300' : 'bg-emerald/5 border-emerald/20'}`}>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-charcoal-light">Diferença</p>
-                  <p className={`text-2xl font-bold ${Math.abs(data.difference) > 0 ? 'text-red-600' : 'text-emerald'}`}>
-                    R$ {Math.abs(data.difference).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </p>
-                </div>
-                {Math.abs(data.difference) > 0 ? (
-                  <AlertTriangle className="w-8 h-8 text-red-600 opacity-50" />
-                ) : (
-                  <CheckCircle2 className="w-8 h-8 text-emerald opacity-50" />
-                )}
-              </div>
-            </CardContent>
+          <Card className="luxury-card bg-ivory border-gold/20">
+            <CardHeader className="pb-2">
+              <p className="text-sm text-charcoal-light">Saldo Sistema</p>
+              <p className={`text-2xl font-bold ${reconciliation.systemBalance ? "text-charcoal" : "text-charcoal-light italic"}`}>
+                {reconciliation.systemBalance != null ? fmt(reconciliation.systemBalance) : "—"}
+              </p>
+            </CardHeader>
+          </Card>
+          <Card className="luxury-card bg-ivory border-gold/20">
+            <CardHeader className="pb-2">
+              <p className="text-sm text-charcoal-light">Diferença</p>
+              <p className={`text-2xl font-bold ${
+                reconciliation.difference != null ? (Number(reconciliation.difference) >= 0 ? "text-emerald-600" : "text-red-600") : "text-charcoal-light italic"
+              }`}>
+                {reconciliation.difference != null ? fmt(reconciliation.difference) : "—"}
+              </p>
+            </CardHeader>
           </Card>
         </div>
 
-        {/* Progress */}
-        <Card className="luxury-card bg-ivory border-gold/20 mb-6">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-semibold text-charcoal">Progresso da Reconciliação</span>
-              <span className="text-sm font-bold text-gold">{progressPercentage}%</span>
+        {reconciliation.observations && (
+          <Card className="luxury-card bg-ivory border-gold/20 mb-8">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
+                Observações
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 text-charcoal-light">{reconciliation.observations}</CardContent>
+          </Card>
+        )}
+
+        <Card className="luxury-card bg-ivory border-gold/20">
+          <CardHeader>
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <CardTitle className="text-xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
+                Transações
+                <span className="ml-2 text-sm font-normal text-charcoal-light">({filtered.length})</span>
+              </CardTitle>
+              <div className="relative w-full md:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-charcoal-light" />
+                <Input
+                  value={descriptionFilter}
+                  onChange={(e) => setDescriptionFilter(e.target.value)}
+                  placeholder="Filtrar transações..."
+                  className="pl-9 bg-cream border-gold/20"
+                />
+              </div>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-3">
-              <div 
-                className="bg-gold h-3 rounded-full transition-all duration-300"
-                style={{ width: `${progressPercentage}%` }}
-              ></div>
-            </div>
-            <div className="flex justify-between mt-2 text-xs text-charcoal-light">
-              <span>{data.approved} aprovadas</span>
-              <span>{data.pending} pendentes</span>
-              <span>{data.rejected} rejeitadas</span>
-            </div>
+          </CardHeader>
+          <CardContent className="pt-0">
+            {filtered.length === 0 ? (
+              <p className="text-center py-8 text-charcoal-light italic">Nenhuma transação encontrada</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-cream border-gold/10">
+                    <TableHead>Data</TableHead>
+                    <TableHead>Descrição</TableHead>
+                    <TableHead>Tipo</TableHead>
+                    <TableHead>Categoria</TableHead>
+                    <TableHead className="text-right">Valor</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((t) => (
+                    <TableRow key={t.id} className="border-gold/10 hover:bg-cream/50">
+                      <TableCell>{new Date(t.date).toLocaleDateString("pt-BR")}</TableCell>
+                      <TableCell>{t.description}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={t.type === "CREDIT" ? "border-emerald-300 text-emerald-700" : "border-red-300 text-red-700"}>
+                          {t.type === "CREDIT" ? "Crédito" : "Débito"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{t.category || "—"}</TableCell>
+                      <TableCell className={`text-right font-semibold ${t.type === "CREDIT" ? "text-emerald-700" : "text-red-600"}`}>
+                        {fmt(t.amount)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={
+                          t.status === "APPROVED" ? "border-emerald-300 text-emerald-700" :
+                          t.status === "REJECTED" ? "border-red-300 text-red-700" : "border-amber-300 text-amber-700"
+                        }>{t.status}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 
-        {/* Main Content */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          {/* Left Column - Transações Pendentes */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Pending Transactions */}
-            <Card className="luxury-card bg-ivory border-gold/20">
-              <CardHeader>
-                <CardTitle className="text-xl font-bold text-charcoal flex items-center justify-between" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  <span>Transações Pendentes</span>
-                  <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
-                    {mockPendingTransactions.length} pendentes
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-gold/20">
-                      <TableHead className="text-charcoal font-semibold">Data</TableHead>
-                      <TableHead className="text-charcoal font-semibold">Descrição</TableHead>
-                      <TableHead className="text-charcoal font-semibold">Categoria</TableHead>
-                      <TableHead className="text-charcoal font-semibold text-right">Valor</TableHead>
-                      <TableHead className="text-charcoal font-semibold text-center">Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {mockPendingTransactions.map((transaction) => (
-                      <TableRow key={transaction.id} className="border-gold/10">
-                        <TableCell className="text-charcoal-light text-sm">
-                          {new Date(transaction.date).toLocaleDateString('pt-BR')}
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <p className="text-sm font-semibold text-charcoal">{transaction.description}</p>
-                            <p className="text-xs text-charcoal-light">Doc: {transaction.document}</p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-xs border-gold/30">
-                            {transaction.category}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <span className={`font-bold ${transaction.type === 'credit' ? 'text-emerald' : 'text-red-600'}`}>
-                            {transaction.type === 'credit' ? '+' : '-'}R$ {transaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex gap-1 justify-center">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-emerald/30 text-emerald hover:bg-emerald/10"
-                              onClick={handleApprove}
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-red-300 text-red-600 hover:bg-red-50"
-                              onClick={handleReject}
-                            >
-                              <XCircle className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-gold/30 hover:bg-gold/10"
-                              onClick={() => openTreatmentDialog(transaction)}
-                            >
-                              <MessageSquare className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-
-            {/* Divergências */}
-            <Card className="luxury-card bg-ivory border-gold/20">
-              <CardHeader>
-                <CardTitle className="text-xl font-bold text-charcoal flex items-center justify-between" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  <span>Divergências Identificadas</span>
-                  <Badge className="bg-red-100 text-red-800 border-red-200">
-                    {mockDivergencias.filter(d => d.status === 'investigating').length} ativas
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {mockDivergencias.map((divergencia) => (
-                    <div key={divergencia.id} className="border border-gold/20 rounded-sm p-4 hover:bg-cream/50 transition-colors">
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            <AlertTriangle className="w-4 h-4 text-red-600" />
-                            <h4 className="font-semibold text-charcoal">{divergencia.description}</h4>
-                          </div>
-                          <p className="text-xs text-charcoal-light mb-2">
-                            Data: {new Date(divergencia.date).toLocaleDateString('pt-BR')}
-                          </p>
-                        </div>
-                        <Badge className={divergencia.status === 'resolved' ? 'bg-emerald/10 text-emerald border-emerald/20' : 'bg-yellow-100 text-yellow-800 border-yellow-200'}>
-                          {divergencia.status === 'resolved' ? 'Resolvida' : 'Investigando'}
-                        </Badge>
-                      </div>
-                      
-                      <div className="grid grid-cols-3 gap-4 mb-3 text-sm">
-                        <div>
-                          <p className="text-xs text-charcoal-light">Valor Esperado</p>
-                          <p className="font-semibold text-charcoal">
-                            R$ {divergencia.expectedValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-charcoal-light">Valor Real</p>
-                          <p className="font-semibold text-charcoal">
-                            R$ {divergencia.actualValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-charcoal-light">Diferença</p>
-                          <p className={`font-bold ${divergencia.difference < 0 ? 'text-red-600' : 'text-emerald'}`}>
-                            R$ {Math.abs(divergencia.difference).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                          </p>
-                        </div>
-                      </div>
-
-                      {divergencia.observation && (
-                        <div className="bg-yellow-50 border border-yellow-200 rounded-sm p-3 mt-2">
-                          <p className="text-xs text-charcoal-light mb-1">Observação:</p>
-                          <p className="text-sm text-charcoal">{divergencia.observation}</p>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Right Column - Timeline e Info */}
-          <div className="space-y-6">
-            {/* Info Card */}
-            <Card className="luxury-card bg-ivory border-gold/20">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  Informações
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div>
-                  <p className="text-xs text-charcoal-light">Banco</p>
-                  <p className="font-semibold text-charcoal">{data.bank}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-charcoal-light">Conta</p>
-                  <p className="font-semibold text-charcoal">{data.account}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-charcoal-light">Período</p>
-                  <p className="font-semibold text-charcoal">{data.period}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-charcoal-light">Responsável</p>
-                  <p className="font-semibold text-charcoal">{data.responsible}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-charcoal-light">Iniciado em</p>
-                  <p className="font-semibold text-charcoal">
-                    {new Date(data.startDate).toLocaleDateString('pt-BR')}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-charcoal-light">Prazo</p>
-                  <p className="font-semibold text-red-600">
-                    {new Date(data.dueDate).toLocaleDateString('pt-BR')}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Timeline */}
-            <Card className="luxury-card bg-ivory border-gold/20">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-charcoal flex items-center gap-2" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  <Clock className="w-5 h-5 text-gold" />
-                  Timeline de Atividades
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {mockTimeline.map((item, index) => (
-                    <div key={item.id} className="flex gap-3">
-                      <div className="flex flex-col items-center">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                          item.type === 'start' ? 'bg-blue-100' :
-                          item.type === 'approval' ? 'bg-emerald/10' :
-                          item.type === 'alert' ? 'bg-red-100' :
-                          'bg-yellow-100'
-                        }`}>
-                          {item.type === 'start' && <Clock className="w-4 h-4 text-blue-600" />}
-                          {item.type === 'approval' && <CheckCircle2 className="w-4 h-4 text-emerald" />}
-                          {item.type === 'alert' && <AlertTriangle className="w-4 h-4 text-red-600" />}
-                          {item.type === 'comment' && <MessageSquare className="w-4 h-4 text-yellow-600" />}
-                        </div>
-                        {index < mockTimeline.length - 1 && (
-                          <div className="w-0.5 h-12 bg-gold/20 my-1"></div>
-                        )}
-                      </div>
-                      <div className="flex-1 pb-4">
-                        <p className="text-sm font-semibold text-charcoal">{item.action}</p>
-                        <p className="text-xs text-charcoal-light mt-1">{item.user}</p>
-                        <p className="text-xs text-charcoal-light">{item.date}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-        {/* Treatment Dialog */}
-        <Dialog open={isTreatmentDialogOpen} onOpenChange={setIsTreatmentDialogOpen}>
+        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
           <DialogContent className="sm:max-w-[600px] bg-ivory border-gold/30">
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Registrar Tratativa
+                Editar Conciliação
               </DialogTitle>
-              <DialogDescription className="text-charcoal-light">
-                Adicione uma tratativa para esta transação
-              </DialogDescription>
+              <DialogDescription className="text-charcoal-light">Atualize os detalhes da conciliação</DialogDescription>
             </DialogHeader>
-            {selectedTransaction && (
-              <div className="grid gap-4 py-4">
-                <div className="bg-cream border border-gold/20 rounded-sm p-4">
-                  <p className="text-sm font-semibold text-charcoal mb-1">{selectedTransaction.description}</p>
-                  <p className="text-xs text-charcoal-light">
-                    {new Date(selectedTransaction.date).toLocaleDateString('pt-BR')} • Doc: {selectedTransaction.document}
-                  </p>
-                  <p className={`text-lg font-bold mt-2 ${selectedTransaction.type === 'credit' ? 'text-emerald' : 'text-red-600'}`}>
-                    {selectedTransaction.type === 'credit' ? '+' : '-'}R$ {selectedTransaction.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </p>
-                </div>
-
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label className="text-charcoal font-semibold" htmlFor="status">Status</Label>
+                <select
+                  id="status"
+                  className="w-full rounded-sm border border-gold/20 bg-cream px-3 py-2 text-sm"
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                >
+                  <option value="PENDING">Pendente</option>
+                  <option value="IN_PROGRESS">Em Andamento</option>
+                  <option value="COMPLETED">Concluída</option>
+                  <option value="DELAYED">Atrasada</option>
+                </select>
+              </div>
+              <div className="grid gap-2">
+                <Label className="text-charcoal font-semibold" htmlFor="responsible">Responsável</Label>
+                <Input id="responsible" value={editForm.responsible} onChange={(e) => setEditForm({ ...editForm, responsible: e.target.value })} className="bg-cream border-gold/20" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="action" className="text-charcoal font-semibold">Ação *</Label>
-                  <Select value={treatmentData.action} onValueChange={(value) => setTreatmentData({ ...treatmentData, action: value })}>
-                    <SelectTrigger className="bg-cream border-gold/20">
-                      <SelectValue placeholder="Selecione a ação" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="approve_with_adjustment">Aprovar com Ajuste</SelectItem>
-                      <SelectItem value="request_clarification">Solicitar Esclarecimento</SelectItem>
-                      <SelectItem value="mark_as_duplicate">Marcar como Duplicado</SelectItem>
-                      <SelectItem value="adjust_value">Ajustar Valor</SelectItem>
-                      <SelectItem value="cancel">Cancelar Transação</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label className="text-charcoal font-semibold" htmlFor="endBalance">Saldo Final</Label>
+                  <Input id="endBalance" value={editForm.endBalance} onChange={(e) => setEditForm({ ...editForm, endBalance: e.target.value })} className="bg-cream border-gold/20" />
                 </div>
-
-                {treatmentData.action === 'adjust_value' && (
-                  <div className="grid gap-2">
-                    <Label htmlFor="adjustedValue" className="text-charcoal font-semibold">Valor Ajustado</Label>
-                    <Input
-                      id="adjustedValue"
-                      value={treatmentData.adjustedValue}
-                      onChange={(e) => setTreatmentData({ ...treatmentData, adjustedValue: maskCurrency(e.target.value) })}
-                      className="bg-cream border-gold/20"
-                    />
-                  </div>
-                )}
-
                 <div className="grid gap-2">
-                  <Label htmlFor="observation" className="text-charcoal font-semibold">Observação *</Label>
-                  <Textarea
-                    id="observation"
-                    value={treatmentData.observation}
-                    onChange={(e) => setTreatmentData({ ...treatmentData, observation: e.target.value })}
-                    placeholder="Descreva a tratativa aplicada..."
-                    className="bg-cream border-gold/20 min-h-[120px]"
-                  />
+                  <Label className="text-charcoal font-semibold" htmlFor="bankBalance">Saldo Banco</Label>
+                  <Input id="bankBalance" value={editForm.bankBalance} onChange={(e) => setEditForm({ ...editForm, bankBalance: e.target.value })} className="bg-cream border-gold/20" />
+                </div>
+                <div className="grid gap-2">
+                  <Label className="text-charcoal font-semibold" htmlFor="systemBalance">Saldo Sistema</Label>
+                  <Input id="systemBalance" value={editForm.systemBalance} onChange={(e) => setEditForm({ ...editForm, systemBalance: e.target.value })} className="bg-cream border-gold/20" />
+                </div>
+                <div className="grid gap-2">
+                  <Label className="text-charcoal font-semibold" htmlFor="dueDate">Data Limite</Label>
+                  <Input id="dueDate" type="date" value={editForm.dueDate} onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })} className="bg-cream border-gold/20" />
                 </div>
               </div>
-            )}
+              <div className="grid gap-2">
+                <Label className="text-charcoal font-semibold" htmlFor="observations">Observações</Label>
+                <Textarea id="observations" value={editForm.observations} onChange={(e) => setEditForm({ ...editForm, observations: e.target.value })} className="bg-cream border-gold/20 min-h-[80px]" />
+              </div>
+            </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsTreatmentDialogOpen(false)}>
-                Cancelar
-              </Button>
-              <Button onClick={handleSubmitTreatment} className="bg-gold hover:bg-gold-light text-emerald-dark">
-                Registrar Tratativa
+              <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancelar</Button>
+              <Button onClick={handleUpdate} className="bg-gold hover:bg-gold-light text-emerald-dark" disabled={updateMutation.isPending}>
+                {updateMutation.isPending ? "Salvando..." : "Salvar"}
               </Button>
             </DialogFooter>
           </DialogContent>

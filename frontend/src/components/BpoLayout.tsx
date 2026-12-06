@@ -129,6 +129,9 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
     location.startsWith("/bpo/admin/");
   const [adminOpen, setAdminOpen] = useState(isAdminPage);
 
+  console.log('[BpoLayout] user data:', user, 'isAdmin:', user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "admin");
+  const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "admin";
+
   const handleLogout = () => {
     logout?.();
   };
@@ -254,7 +257,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
             )}
 
             {/* Administração - visible only for ADMIN role */}
-            {(user?.role === "SUPER_ADMIN" || user?.role === "ADMIN") && (
+            {isAdmin && (
               !sidebarCollapsed ? (
                 <Collapsible open={adminOpen} onOpenChange={setAdminOpen}>
                   <CollapsibleTrigger asChild>
@@ -413,7 +416,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
                   })}
 
                   {/* Mobile admin menu */}
-                  {(user?.role === "SUPER_ADMIN" || user?.role === "ADMIN") && (
+            {isAdmin && (
                     <>
                       <div className="pt-4 border-t border-gold/20">
                         <p className="text-gold text-xs font-semibold uppercase tracking-wider px-4 mb-2">

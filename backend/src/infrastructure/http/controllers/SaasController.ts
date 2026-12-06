@@ -86,7 +86,7 @@ export class SaasController {
     const mpSubscription = await preApproval.create({
       body: {
         preapproval_plan_id: plan.mercadopagoPlanId || undefined,
-        reason: `HW Capital - ${plan.name}`,
+        reason: `Bdo Capital - ${plan.name}`,
         external_reference: subscription.id,
         payer_email: user.email,
         auto_recurring: {

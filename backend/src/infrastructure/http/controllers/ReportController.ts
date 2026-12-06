@@ -78,7 +78,7 @@ export class ReportController {
       margins: { top: 50, bottom: 50, left: 50, right: 50 },
       info: {
         Title: `Fluxo de Caixa - ${client.name}`,
-        Author: 'HW Capital',
+        Author: 'Bdo Capital',
         Subject: 'Demonstrativo de Fluxo de Caixa',
       },
     });
@@ -91,7 +91,7 @@ export class ReportController {
 
     doc.font('Helvetica-Bold', 20)
       .fillColor('#1a1a2e')
-      .text('HW CAPITAL', leftMargin, y, { align: 'center' })
+      .text('Bdo Capital', leftMargin, y, { align: 'center' })
       .moveDown(0.3);
 
     y = doc.y;
@@ -303,7 +303,7 @@ export class ReportController {
     doc.font('Helvetica', 8)
       .fillColor('#999')
       .text(
-        `HW Capital - BPO Financeiro | Gerado em ${formatDate(new Date())} às ${new Date().toLocaleTimeString('pt-BR')}`,
+        `Bdo Capital - BPO Financeiro | Gerado em ${formatDate(new Date())} às ${new Date().toLocaleTimeString('pt-BR')}`,
         leftMargin,
         footerY + 5,
         { align: 'center' }

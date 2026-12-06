@@ -2,96 +2,98 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileText, Download, TrendingUp, FileBarChart, FileSpreadsheet, Building2, Calendar } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { FileText, TrendingUp, Building2, Calendar } from "lucide-react";
 import BpoLayout from "@/components/BpoLayout";
+import { api } from "@/lib/api-client";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-const mockClients = [
-  { id: 1, name: "Empresa ABC Ltda" },
-  { id: 2, name: "XYZ Comércio" },
-  { id: 3, name: "Tech Solutions" },
-  { id: 4, name: "Serviços Pro Ltda" },
-];
+interface Client {
+  id: string;
+  name: string;
+}
 
 const reportTypes = [
-  {
-    id: "dre",
-    name: "DRE - Demonstrativo de Resultados",
-    icon: FileBarChart,
-    description: "Demonstrativo completo de receitas, custos e despesas",
-    color: "bg-emerald/10 text-emerald border-emerald/20",
-  },
-  {
-    id: "balanco",
-    name: "Balanço Patrimonial",
-    icon: FileSpreadsheet,
-    description: "Ativo, passivo e patrimônio líquido",
-    color: "bg-blue-100 text-blue-800 border-blue-200",
-  },
   {
     id: "fluxo",
     name: "Demonstrativo de Fluxo de Caixa",
     icon: TrendingUp,
     description: "Análise detalhada das movimentações financeiras",
     color: "bg-gold/10 text-gold border-gold/20",
+    hasBackend: true,
   },
   {
-    id: "gerencial",
-    name: "Relatório Gerencial",
+    id: "dre",
+    name: "DRE - Demonstrativo de Resultados",
     icon: FileText,
-    description: "Análises e indicadores de performance",
-    color: "bg-purple-100 text-purple-800 border-purple-200",
+    description: "Demonstrativo completo de receitas, custos e despesas",
+    color: "bg-emerald/10 text-emerald border-emerald/20",
+    hasBackend: false,
   },
-];
-
-const mockDREData = {
-  period: "Janeiro 2026",
-  client: "Empresa ABC Ltda",
-  receitas: {
-    vendasProdutos: 250000,
-    vendasServicos: 180000,
-    outrasReceitas: 25000,
-    total: 455000,
-  },
-  custosVariaveis: {
-    cme: 120000,
-    comissoes: 35000,
-    impostos: 45000,
-    total: 200000,
-  },
-  margemBruta: 255000,
-  despesasOperacionais: {
-    salarios: 85000,
-    aluguel: 12000,
-    marketing: 18000,
-    administrativas: 22000,
-    outras: 8000,
-    total: 145000,
-  },
-  ebitda: 110000,
-  depreciacaoAmortizacao: 15000,
-  resultadoOperacional: 95000,
-  resultadoFinanceiro: -8000,
-  lucroLiquido: 87000,
-};
-
-const recentReports = [
-  { id: 1, client: "Empresa ABC Ltda", type: "DRE", period: "Janeiro 2026", date: "2026-02-08", status: "Disponível" },
-  { id: 2, client: "XYZ Comércio", type: "Balanço", period: "Janeiro 2026", date: "2026-02-07", status: "Disponível" },
-  { id: 3, client: "Tech Solutions", type: "Gerencial", period: "Janeiro 2026", date: "2026-02-06", status: "Em processamento" },
-  { id: 4, client: "Serviços Pro Ltda", type: "DRE", period: "Dezembro 2025", date: "2026-01-10", status: "Disponível" },
-  { id: 5, client: "Empresa ABC Ltda", type: "Fluxo de Caixa", period: "Dezembro 2025", date: "2026-01-08", status: "Disponível" },
 ];
 
 export default function Reports() {
-  const [selectedClient, setSelectedClient] = useState("1");
-  const [selectedPeriod, setSelectedPeriod] = useState("202601");
-  const [viewMode, setViewMode] = useState<"list" | "dre">("list");
+  const [selectedClient, setSelectedClient] = useState<string>("");
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
 
-  const dreData = mockDREData;
-  const margemBrutaPercentual = ((dreData.margemBruta / dreData.receitas.total) * 100).toFixed(1);
-  const margemLiquidaPercentual = ((dreData.lucroLiquido / dreData.receitas.total) * 100).toFixed(1);
-  const ebitdaPercentual = ((dreData.ebitda / dreData.receitas.total) * 100).toFixed(1);
+  const { data: clients = [], isLoading } = useQuery<Client[]>({
+    queryKey: ["clients-for-reports"],
+    queryFn: async () => {
+      const res = await api.get<Client[]>("/clients");
+      return res.data;
+    },
+  });
+
+  const generateReport = async (type: string) => {
+    if (type === "fluxo") {
+      if (!selectedClient) {
+        toast.error("Selecione um cliente para gerar o relatório");
+        return;
+      }
+      let startDate = "";
+      let endDate = "";
+      if (selectedMonth && selectedMonth !== "__all__") {
+        const [year, month] = selectedMonth.split("-").map(Number);
+        const end = new Date(year, month, 0);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        startDate = `${year}-${pad(month)}-01`;
+        endDate = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`;
+      }
+      const params = new URLSearchParams({ clientId: selectedClient });
+      if (startDate) params.set("startDate", startDate);
+      if (endDate) params.set("endDate", endDate);
+      const token = localStorage.getItem("hw-token");
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3333/api";
+      const url = `${apiUrl}/reports/cashflow?${params.toString()}`;
+      try {
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) {
+          throw new Error(`Erro ${response.status} ao gerar relatório`);
+        }
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        window.open(objectUrl, "_blank");
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+        toast.success("Relatório gerado com sucesso!");
+      } catch (e: any) {
+        console.error(e);
+        toast.error(e?.message || "Erro ao gerar relatório");
+      }
+    } else {
+      toast.error("Tipo de relatório ainda não disponível");
+    }
+  };
+
+  const monthOptions: { value: string; label: string }[] = [];
+  const now = new Date();
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const formatted = d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    monthOptions.push({ value: key, label: formatted });
+  }
 
   return (
     <BpoLayout>
@@ -103,32 +105,53 @@ export default function Reports() {
             </h1>
             <p className="text-charcoal-light">Relatórios gerenciais e demonstrativos contábeis</p>
           </div>
-          <div className="flex gap-3">
-            <Button 
-              variant={viewMode === "list" ? "default" : "outline"}
-              onClick={() => setViewMode("list")}
-              className={viewMode === "list" ? "bg-gold hover:bg-gold-light text-emerald-dark" : ""}
-            >
-              Lista de Relatórios
-            </Button>
-            <Button 
-              variant={viewMode === "dre" ? "default" : "outline"}
-              onClick={() => setViewMode("dre")}
-              className={viewMode === "dre" ? "bg-gold hover:bg-gold-light text-emerald-dark" : ""}
-            >
-              Gerar DRE
-            </Button>
+        </div>
+
+        <div className="flex flex-wrap gap-4 mb-6">
+          <div className="w-full md:w-72">
+            <Select value={selectedClient || undefined} onValueChange={setSelectedClient}>
+              <SelectTrigger className="bg-cream border-gold/20">
+                <Building2 className="w-4 h-4 mr-2 text-charcoal-light" />
+                <SelectValue placeholder="Selecione o cliente" />
+              </SelectTrigger>
+              <SelectContent>
+                {clients.map((client) => (
+                  <SelectItem key={client.id} value={client.id}>
+                    {client.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-full md:w-56">
+            <Select value={selectedMonth || undefined} onValueChange={setSelectedMonth}>
+              <SelectTrigger className="bg-cream border-gold/20">
+                <Calendar className="w-4 h-4 mr-2 text-charcoal-light" />
+                <SelectValue placeholder="Período" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">Período completo</SelectItem>
+                {monthOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
-        {viewMode === "list" ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16">
+            <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : (
           <>
-            {/* Report Types Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
               {reportTypes.map((report) => {
                 const Icon = report.icon;
                 return (
-                  <Card key={report.id} className="luxury-card bg-ivory border-gold/20 hover:shadow-lg transition-shadow cursor-pointer">
+                  <Card key={report.id} className="luxury-card bg-ivory border-gold/20 hover:shadow-lg transition-shadow">
                     <CardContent className="pt-6">
                       <div className="flex flex-col items-center text-center gap-3">
                         <div className={`w-16 h-16 rounded-sm flex items-center justify-center ${report.color} border`}>
@@ -138,9 +161,18 @@ export default function Reports() {
                           <h3 className="font-bold text-charcoal mb-1">{report.name}</h3>
                           <p className="text-xs text-charcoal-light">{report.description}</p>
                         </div>
-                        <Button size="sm" className="w-full bg-gold hover:bg-gold-light text-emerald-dark">
-                          Gerar
-                        </Button>
+                        {report.hasBackend ? (
+                          <Button
+                            size="sm"
+                            className="w-full bg-gold hover:bg-gold-light text-emerald-dark"
+                            onClick={() => generateReport(report.id)}
+                            disabled={!selectedClient}
+                          >
+                            Gerar Relatório
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-charcoal-light italic">Em desenvolvimento</span>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -148,275 +180,23 @@ export default function Reports() {
               })}
             </div>
 
-            {/* Recent Reports */}
             <Card className="luxury-card bg-ivory border-gold/20">
               <CardHeader>
                 <CardTitle className="text-xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
-                  Relatórios Recentes
+                  Sobre os Relatórios
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {recentReports.map((report) => (
-                    <div key={report.id} className="flex items-center justify-between p-4 border border-gold/10 rounded-sm hover:bg-cream/50 transition-colors">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-emerald/10 rounded-sm flex items-center justify-center">
-                          <FileText className="w-6 h-6 text-emerald" />
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-charcoal">{report.client}</h4>
-                          <div className="flex items-center gap-3 mt-1">
-                            <Badge variant="outline" className="text-xs border-gold/30">
-                              {report.type}
-                            </Badge>
-                            <span className="text-xs text-charcoal-light">{report.period}</span>
-                            <span className="text-xs text-charcoal-light">
-                              {new Date(report.date).toLocaleDateString('pt-BR')}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <Badge className={report.status === "Disponível" ? "bg-emerald/10 text-emerald border-emerald/20" : "bg-yellow-100 text-yellow-800 border-yellow-200"}>
-                          {report.status}
-                        </Badge>
-                        {report.status === "Disponível" && (
-                          <Button size="sm" variant="outline" className="border-gold/30 hover:bg-gold/10">
-                            <Download className="w-4 h-4 mr-2" />
-                            Download
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <CardContent className="text-sm text-charcoal-light space-y-3">
+                <p>
+                  O <strong className="text-charcoal">Demonstrativo de Fluxo de Caixa</strong> é gerado diretamente
+                  das movimentações financeiras do cliente e pode ser exportado em PDF a qualquer momento.
+                </p>
+                <p>
+                  Selecione um cliente e um período (ou deixe o período vazio para o histórico completo) e clique em
+                  "Gerar Relatório" para baixar o PDF.
+                </p>
               </CardContent>
             </Card>
-          </>
-        ) : (
-          <>
-            {/* DRE Generator */}
-            <div className="flex gap-4 mb-6">
-              <Select value={selectedClient} onValueChange={setSelectedClient}>
-                <SelectTrigger className="w-64 bg-cream border-gold/20">
-                  <Building2 className="w-4 h-4 mr-2" />
-                  <SelectValue placeholder="Selecione o cliente" />
-                </SelectTrigger>
-                <SelectContent>
-                  {mockClients.map(client => (
-                    <SelectItem key={client.id} value={client.id.toString()}>{client.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
-                <SelectTrigger className="w-48 bg-cream border-gold/20">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="202601">Janeiro 2026</SelectItem>
-                  <SelectItem value="202512">Dezembro 2025</SelectItem>
-                  <SelectItem value="202511">Novembro 2025</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button className="bg-gold hover:bg-gold-light text-emerald-dark font-semibold ml-auto">
-                <Download className="w-4 h-4 mr-2" />
-                Exportar PDF
-              </Button>
-            </div>
-
-            {/* DRE Display */}
-            <Card className="luxury-card bg-ivory border-gold/20 mb-6">
-              <CardHeader className="bg-emerald text-cream">
-                <div className="text-center">
-                  <CardTitle className="text-2xl font-bold mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
-                    DRE - Demonstrativo de Resultados do Exercício
-                  </CardTitle>
-                  <p className="text-cream/90">{dreData.client}</p>
-                  <p className="text-cream/80 text-sm">{dreData.period}</p>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="space-y-6">
-                  {/* Receitas */}
-                  <div>
-                    <h3 className="font-bold text-lg text-charcoal mb-3 pb-2 border-b-2 border-gold/30">
-                      RECEITA OPERACIONAL BRUTA
-                    </h3>
-                    <div className="space-y-2 ml-4">
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Vendas de Produtos</span>
-                        <span className="font-semibold">R$ {dreData.receitas.vendasProdutos.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Vendas de Serviços</span>
-                        <span className="font-semibold">R$ {dreData.receitas.vendasServicos.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Outras Receitas</span>
-                        <span className="font-semibold">R$ {dreData.receitas.outrasReceitas.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between pt-2 border-t border-gold/20">
-                        <span className="font-bold text-charcoal">RECEITA BRUTA TOTAL</span>
-                        <span className="font-bold text-emerald text-lg">R$ {dreData.receitas.total.toLocaleString('pt-BR')}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Custos e Deduções */}
-                  <div>
-                    <h3 className="font-bold text-lg text-charcoal mb-3 pb-2 border-b-2 border-gold/30">
-                      (-) CUSTOS VARIÁVEIS E DEDUÇÕES
-                    </h3>
-                    <div className="space-y-2 ml-4">
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">CMV/CPV</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.custosVariaveis.cme.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Comissões</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.custosVariaveis.comissoes.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Impostos sobre Vendas</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.custosVariaveis.impostos.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between pt-2 border-t border-gold/20">
-                        <span className="font-bold text-charcoal">TOTAL CUSTOS VARIÁVEIS</span>
-                        <span className="font-bold text-red-600 text-lg">R$ {dreData.custosVariaveis.total.toLocaleString('pt-BR')}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Margem Bruta */}
-                  <div className="bg-emerald/5 p-4 rounded-sm border border-emerald/20">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="font-bold text-xl text-charcoal">MARGEM BRUTA</span>
-                        <span className="ml-3 text-sm text-emerald font-semibold">({margemBrutaPercentual}%)</span>
-                      </div>
-                      <span className="font-bold text-emerald text-2xl">R$ {dreData.margemBruta.toLocaleString('pt-BR')}</span>
-                    </div>
-                  </div>
-
-                  {/* Despesas Operacionais */}
-                  <div>
-                    <h3 className="font-bold text-lg text-charcoal mb-3 pb-2 border-b-2 border-gold/30">
-                      (-) DESPESAS OPERACIONAIS
-                    </h3>
-                    <div className="space-y-2 ml-4">
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Salários e Encargos</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.despesasOperacionais.salarios.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Aluguel</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.despesasOperacionais.aluguel.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Marketing e Publicidade</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.despesasOperacionais.marketing.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Despesas Administrativas</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.despesasOperacionais.administrativas.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-light">Outras Despesas</span>
-                        <span className="font-semibold text-red-600">R$ {dreData.despesasOperacionais.outras.toLocaleString('pt-BR')}</span>
-                      </div>
-                      <div className="flex justify-between pt-2 border-t border-gold/20">
-                        <span className="font-bold text-charcoal">TOTAL DESPESAS OPERACIONAIS</span>
-                        <span className="font-bold text-red-600 text-lg">R$ {dreData.despesasOperacionais.total.toLocaleString('pt-BR')}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* EBITDA */}
-                  <div className="bg-blue-50 p-4 rounded-sm border border-blue-200">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="font-bold text-xl text-charcoal">EBITDA</span>
-                        <span className="ml-3 text-sm text-blue-600 font-semibold">({ebitdaPercentual}%)</span>
-                      </div>
-                      <span className="font-bold text-blue-600 text-2xl">R$ {dreData.ebitda.toLocaleString('pt-BR')}</span>
-                    </div>
-                  </div>
-
-                  {/* Depreciação */}
-                  <div className="ml-4">
-                    <div className="flex justify-between">
-                      <span className="text-charcoal-light">(-) Depreciação e Amortização</span>
-                      <span className="font-semibold text-red-600">R$ {dreData.depreciacaoAmortizacao.toLocaleString('pt-BR')}</span>
-                    </div>
-                  </div>
-
-                  {/* Resultado Operacional */}
-                  <div className="bg-gold/10 p-4 rounded-sm border border-gold/30">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-xl text-charcoal">RESULTADO OPERACIONAL</span>
-                      <span className="font-bold text-gold text-2xl">R$ {dreData.resultadoOperacional.toLocaleString('pt-BR')}</span>
-                    </div>
-                  </div>
-
-                  {/* Resultado Financeiro */}
-                  <div className="ml-4">
-                    <div className="flex justify-between">
-                      <span className="text-charcoal-light">Resultado Financeiro (Receitas - Despesas Financeiras)</span>
-                      <span className="font-semibold text-red-600">R$ {dreData.resultadoFinanceiro.toLocaleString('pt-BR')}</span>
-                    </div>
-                  </div>
-
-                  {/* Lucro Líquido */}
-                  <div className="bg-emerald text-cream p-6 rounded-sm">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <span className="font-bold text-2xl">LUCRO LÍQUIDO</span>
-                        <span className="ml-3 text-lg text-gold font-semibold">({margemLiquidaPercentual}%)</span>
-                      </div>
-                      <span className="font-bold text-gold text-3xl">R$ {dreData.lucroLiquido.toLocaleString('pt-BR')}</span>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Indicators */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Card className="luxury-card bg-emerald/5 border-emerald/20">
-                <CardContent className="pt-6">
-                  <div className="text-center">
-                    <p className="text-sm text-charcoal-light mb-2">Margem Bruta</p>
-                    <p className="text-3xl font-bold text-emerald">{margemBrutaPercentual}%</p>
-                    <p className="text-xs text-charcoal-light mt-2">
-                      {parseFloat(margemBrutaPercentual) > 50 ? "Excelente" : "Bom"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className="luxury-card bg-blue-50 border-blue-200">
-                <CardContent className="pt-6">
-                  <div className="text-center">
-                    <p className="text-sm text-charcoal-light mb-2">EBITDA %</p>
-                    <p className="text-3xl font-bold text-blue-600">{ebitdaPercentual}%</p>
-                    <p className="text-xs text-charcoal-light mt-2">
-                      {parseFloat(ebitdaPercentual) > 20 ? "Excelente" : "Bom"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className="luxury-card bg-gold/5 border-gold/30">
-                <CardContent className="pt-6">
-                  <div className="text-center">
-                    <p className="text-sm text-charcoal-light mb-2">Margem Líquida</p>
-                    <p className="text-3xl font-bold text-gold">{margemLiquidaPercentual}%</p>
-                    <p className="text-xs text-charcoal-light mt-2">
-                      {parseFloat(margemLiquidaPercentual) > 15 ? "Excelente" : "Bom"}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
           </>
         )}
       </div>

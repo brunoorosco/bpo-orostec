@@ -24,7 +24,7 @@ async function main() {
 
   const admin = await prisma.user.create({
     data: {
-      name: 'Admin HW Capital',
+      name: 'Admin Bdo Capital',
       email: 'admin@hwcapital.com.br',
       password: passwordHash,
       role: 'ADMIN',
