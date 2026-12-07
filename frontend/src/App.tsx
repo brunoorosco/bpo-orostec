@@ -14,7 +14,7 @@ import { useAuth, VerifiedUserContext } from "@/hooks/useAuth";
 import { authAPI } from "@/lib/api-client";
 import { isAxiosError } from "axios";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 // Admin pages
 // Admin pages comentadas - não são mais usadas
@@ -38,7 +38,6 @@ import BpoClients from "./pages/bpo/BpoClients";
 import Reconciliation from "./pages/bpo/Reconciliation";
 import ReconciliationDetail from "./pages/bpo/ReconciliationDetail";
 import CashFlow from "./pages/bpo/CashFlow";
-import Reports from "./pages/bpo/Reports";
 import BpoPlans from "./pages/bpo/Plans";
 import BpoUsers from "./pages/bpo/Users";
 
@@ -47,6 +46,8 @@ import AdminDashboard from "./pages/bpo/admin/AdminDashboard";
 import Assinantes from "./pages/bpo/admin/Assinantes";
 import SaasPlans from "./pages/bpo/admin/SaasPlans";
 import AdminPayments from "./pages/bpo/admin/AdminPayments";
+
+const Reports = lazy(() => import("./pages/bpo/Reports"));
 
 function ProtectedRoute({
   component: Component,
@@ -163,7 +164,11 @@ function Router() {
         {() => <ProtectedRoute component={CashFlow} />}
       </Route>
       <Route path="/bpo/reports">
-        {() => <ProtectedRoute component={Reports} />}
+        {() => (
+          <Suspense fallback={<p className="min-h-screen grid place-items-center">Carregando relatórios…</p>}>
+            <ProtectedRoute component={Reports} />
+          </Suspense>
+        )}
       </Route>
       <Route path="/bpo/plans">
         {() => <ProtectedRoute component={BpoPlans} superAdminOnly />}

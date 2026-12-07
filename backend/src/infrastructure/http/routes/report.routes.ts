@@ -7,6 +7,7 @@ const reportController = new ReportController();
 
 reportRoutes.use(authMiddleware);
 
+reportRoutes.get('/cashflow/data', (req, res) => reportController.cashFlowData(req, res));
 reportRoutes.get('/cashflow', (req, res) => reportController.cashFlowReport(req, res));
 
 export { reportRoutes };

@@ -46,7 +46,7 @@ api.interceptors.response.use(
         window.location.href = '/login';
         toast.error('Sessão expirada. Faça login novamente.');
       }
-    } else if (!isAuthRequest) {
+    } else if (!isAuthRequest && !error.config?.signal?.aborted && error.config?.url !== "/reports/cashflow/data") {
       // Mostrar toast apenas se NÃO for requisição de autenticação
       const message = error.response?.data?.message || 'Erro ao processar requisição';
       toast.error(message);
