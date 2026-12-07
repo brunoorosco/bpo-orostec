@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,9 +48,9 @@ function buildMonthlyData(movements: CashFlowMovement[]): MonthlyData[] {
     const entry = map.get(key) || { entradas: 0, saidas: 0 };
 
     if (m.type === "ENTRADA") {
-      entry.entradas += m.amount;
+      entry.entradas += Number(m.amount);
     } else {
-      entry.saidas += m.amount;
+      entry.saidas += Number(m.amount);
     }
 
     map.set(key, entry);
@@ -257,6 +258,11 @@ export default function CashFlow() {
               Fluxo de Caixa
             </h1>
             <p className="text-charcoal-light">Acompanhe o fluxo de caixa dos seus clientes</p>
+            {selectedClient && (
+              <Link href={`/bpo/reports?clientId=${encodeURIComponent(selectedClient)}`} className="mt-2 inline-block font-medium underline">
+                Ver gráfico ao vivo
+              </Link>
+            )}
           </div>
           <div className="flex gap-3">
             <Select value={selectedClient} onValueChange={setSelectedClient}>
