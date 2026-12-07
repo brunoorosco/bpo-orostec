@@ -51,7 +51,7 @@ model Client {
   name          String
   email         String
   phone         String
-  cnpj          String   @unique
+  cnpj          String
   address       String?
   plan          String
   monthlyValue  Decimal  @db.Decimal(10, 2)
@@ -67,6 +67,7 @@ model Client {
   reconciliations  Reconciliation[]
   cashFlows        CashFlowMovement[]
 
+  @@unique([responsibleId, cnpj])
   @@map("clients")
 }
 
