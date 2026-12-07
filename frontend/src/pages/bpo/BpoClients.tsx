@@ -83,15 +83,19 @@ export default function BpoClients() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [clientsRes, plansRes, usersRes] = await Promise.all([
+      const [clientsResult, plansResult, usersResult] = await Promise.allSettled([
         api.get<Client[]>('/clients'),
         canEdit ? api.get<Plan[]>('/plans') : undefined,
         isSuperAdmin ? api.get<User[]>('/users') : undefined,
       ]);
 
-      setClients(clientsRes.data);
-      setPlans(plansRes?.data ?? []);
-      setUsers(usersRes?.data.filter(account => account.active && account.role !== "USER") ?? []);
+      if (clientsResult.status === "rejected") throw clientsResult.reason;
+      setClients(clientsResult.value.data);
+      setPlans(plansResult.status === "fulfilled" ? plansResult.value?.data ?? [] : []);
+      setUsers(usersResult.status === "fulfilled"
+        ? usersResult.value?.data.filter(account => account.active && account.role !== "USER") ?? []
+        : []);
+
     } catch (error: any) {
       console.error('Erro ao carregar dados:', error);
       toast.error('Erro ao carregar dados');
@@ -143,7 +147,8 @@ export default function BpoClients() {
       setSubmitting(true);
       const response = await api.post<Client>('/clients', {
         ...formData,
-        monthlyValue: parseFloat(formData.monthlyValue),
+        plan: formData.plan.trim() || "Sem plano",
+        monthlyValue: Number(formData.monthlyValue),
       });
 
       setClients([...clients, response.data]);
@@ -152,7 +157,7 @@ export default function BpoClients() {
       toast.success('Cliente criado com sucesso!');
     } catch (error: any) {
       console.error('Erro ao criar cliente:', error);
-      toast.error('Erro ao criar cliente');
+      // A API apresenta a mensagem de validação no interceptor.
     } finally {
       setSubmitting(false);
     }
@@ -165,7 +170,8 @@ export default function BpoClients() {
       setSubmitting(true);
       const response = await api.put<Client>(`/clients/${selectedClient.id}`, {
         ...formData,
-        monthlyValue: parseFloat(formData.monthlyValue),
+        plan: formData.plan.trim() || "Sem plano",
+        monthlyValue: Number(formData.monthlyValue),
       });
 
       setClients(clients.map(c => c.id === selectedClient.id ? response.data : c));
@@ -175,7 +181,7 @@ export default function BpoClients() {
       toast.success('Cliente atualizado com sucesso!');
     } catch (error: any) {
       console.error('Erro ao atualizar cliente:', error);
-      toast.error('Erro ao atualizar cliente');
+      // A API apresenta a mensagem de validação no interceptor.
     } finally {
       setSubmitting(false);
     }
@@ -461,30 +467,29 @@ export default function BpoClients() {
                 <Input value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} />
               </div>
               <div>
-                <Label>Plano</Label>
-                <Select value={formData.plan} onValueChange={(value) => {
-                  const selectedPlan = plans.find(p => p.name === value);
-                  setFormData({
-                    ...formData, 
-                    plan: value,
-                    monthlyValue: selectedPlan ? selectedPlan.price.toString() : formData.monthlyValue
-                  });
-                }}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione um plano" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {plans.map(plan => (
-                      <SelectItem key={plan.id} value={plan.name}>
-                        {plan.name} - {formatCurrency(Number(plan.price))}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="client-plan">Plano (opcional)</Label>
+                <Input
+                  id="client-plan"
+                  list="client-plan-options"
+                  placeholder="Sem plano"
+                  value={formData.plan}
+                  onChange={event => {
+                    const plan = event.target.value;
+                    const suggestion = plans.find(option => option.name === plan);
+                    setFormData(previous => ({
+                      ...previous,
+                      plan,
+                      monthlyValue: suggestion ? suggestion.price.toString() : previous.monthlyValue,
+                    }));
+                  }}
+                />
+                <datalist id="client-plan-options">
+                  {plans.map(plan => <option key={plan.id} value={plan.name} />)}
+                </datalist>
               </div>
               <div>
                 <Label>Valor Mensal</Label>
-                <Input type="number" value={formData.monthlyValue} onChange={(e) => setFormData({...formData, monthlyValue: e.target.value})} />
+                <Input type="number" min="0" step="0.01" placeholder="0,00" value={formData.monthlyValue} onChange={(e) => setFormData({...formData, monthlyValue: e.target.value})} />
               </div>
               <div>
                 <Label>Status</Label>

@@ -187,6 +187,13 @@ function DashboardLayoutContent({
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}
+              {user?.role === "ADMIN" && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton onClick={() => setLocation("/bpo/clients")} tooltip="Clientes do BPO">
+                    <span>Clientes do BPO</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               {menuItems.map(item => {
                 const isActive = location === item.path;
                 return (

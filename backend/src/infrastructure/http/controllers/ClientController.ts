@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { clientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
@@ -13,7 +14,7 @@ const createClientSchema = z.object({
   cnpj: z.string(),
   address: z.string().optional(),
   plan: z.string(),
-  monthlyValue: z.number().positive(),
+  monthlyValue: z.number().nonnegative(),
   notes: z.string().optional(),
   responsibleId: z.string().optional(),
 });
@@ -30,6 +31,13 @@ async function resolveResponsible(req: Request, requestedId?: string) {
   });
   if (!responsible) throw new AppError('Selecione um administrador ativo', 400);
   return responsible.id;
+}
+
+function handleDuplicateClient(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    throw new AppError('CNPJ já cadastrado neste espaço', 409);
+  }
+  throw error;
 }
 
 export class ClientController {
@@ -105,14 +113,6 @@ export class ClientController {
   async create(req: Request, res: Response) {
     const { responsibleId, ...data } = createClientSchema.parse(req.body);
 
-    const cnpjExists = await prisma.client.findUnique({
-      where: { cnpj: data.cnpj },
-    });
-
-    if (cnpjExists) {
-      throw new AppError('CNPJ já cadastrado', 400);
-    }
-
     const client = await prisma.client.create({
       data: {
         ...data,
@@ -128,7 +128,7 @@ export class ClientController {
           },
         },
       },
-    });
+    }).catch(handleDuplicateClient);
 
     return res.status(201).json(client);
   }
@@ -160,7 +160,7 @@ export class ClientController {
           },
         },
       },
-    });
+    }).catch(handleDuplicateClient);
 
     return res.json(client);
   }
