@@ -1,12 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../../database/prisma/PrismaClient';
 import { AppError } from './errorHandler';
-
-interface TokenPayload {
-  userId: string;
-  email: string;
-  role: string;
-}
 
 declare global {
   namespace Express {
@@ -14,38 +9,41 @@ declare global {
       user?: {
         id: string;
         email: string;
-        role: string;
+        role: 'SUPER_ADMIN' | 'ADMIN' | 'USER';
+        clientId: string | null;
       };
     }
   }
 }
 
-export function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader) {
+export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
+  const [scheme, token] = req.headers.authorization?.split(' ') ?? [];
+  if (scheme?.toLowerCase() !== 'bearer' || !token) {
     throw new AppError('Token não fornecido', 401);
   }
 
-  const [, token] = authHeader.split(' ');
-
-  if (!token) {
-    throw new AppError('Token não fornecido', 401);
-  }
-
+  let userId: string;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as TokenPayload;
-
-    req.user = {
-      id: decoded.userId,
-      email: decoded.email,
-      role: decoded.role,
-    };
-
-    return next();
+    const decoded = jwt.verify(token, process.env.JWT_SECRET!, { algorithms: ['HS256'] });
+    if (typeof decoded === 'string' || typeof decoded.userId !== 'string') {
+      throw new Error('Token inválido');
+    }
+    userId = decoded.userId;
   } catch {
     throw new AppError('Token inválido', 401);
   }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, role: true, active: true, clientId: true },
+  });
+
+  if (!user?.active) {
+    throw new AppError('Acesso inativo', 401);
+  }
+
+  req.user = user;
+  next();
 }
 
 export function adminMiddleware(req: Request, res: Response, next: NextFunction) {

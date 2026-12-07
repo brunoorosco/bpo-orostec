@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/useAuth";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,6 +72,8 @@ interface ReconciliationDetailData extends Reconciliation {
 }
 
 export default function ReconciliationDetail() {
+  const { user } = useAuth();
+  const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const [loc, navigate] = useLocation();
   const id = loc.split("/").filter(Boolean).pop() || null;
   const queryClient = useQueryClient();
@@ -201,9 +204,9 @@ export default function ReconciliationDetail() {
               <StatusIcon className="w-4 h-4 mr-1" />
               {status.label}
             </Badge>
-            <Button variant="outline" size="sm" className="border-gold/30 hover:bg-gold/10" onClick={openEdit}>
+            {canEdit && (<Button variant="outline" size="sm" className="border-gold/30 hover:bg-gold/10" onClick={openEdit}>
               Editar
-            </Button>
+            </Button>)}
           </div>
         </div>
 

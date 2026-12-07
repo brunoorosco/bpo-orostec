@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
 import { PrismaClient } from '../../../infrastructure/database/prisma/PrismaClient'
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
+import jwt, { type SignOptions } from 'jsonwebtoken'
 import { z } from 'zod'
 import { AppError } from '../middlewares/errorHandler'
 import { container } from 'tsyringe'
@@ -10,15 +10,14 @@ import { LoginGoogleUsecase } from '@domain/use-cases/auth/google'
 const prisma = PrismaClient.getInstance()
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email().transform(email => email.toLowerCase()),
   password: z.string().min(6),
 })
 
 const registerSchema = z.object({
   name: z.string().min(3),
-  email: z.string().email(),
+  email: z.string().trim().email().transform(email => email.toLowerCase()),
   password: z.string().min(6),
-  role: z.enum(['SUPER_ADMIN', 'ADMIN', 'USER']).optional(),
 })
 
 export class AuthController {
@@ -37,7 +36,7 @@ export class AuthController {
       throw new AppError('Usuário inativo', 401)
     }
 
-    const passwordMatch = await bcrypt.compare(password, user.password)
+    const passwordMatch = user.password && await bcrypt.compare(password, user.password)
 
     if (!passwordMatch) {
       throw new AppError('Credenciais inválidas', 401)
@@ -51,7 +50,7 @@ export class AuthController {
       },
       process.env.JWT_SECRET!,
       {
-        expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+        expiresIn: (process.env.JWT_EXPIRES_IN || '7d') as SignOptions['expiresIn'],
       },
     )
 
@@ -79,36 +78,17 @@ export class AuthController {
 
     const passwordHash = await bcrypt.hash(data.password, 10)
 
-    const user = await prisma.user.create({
+    await prisma.user.create({
       data: {
         name: data.name,
         email: data.email,
         password: passwordHash,
-        role: data.role || 'USER',
+        role: 'USER',
+        active: false,
       },
     })
 
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-      },
-      process.env.JWT_SECRET!,
-      {
-        expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-      },
-    )
-
-    return res.status(201).json({
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-      token,
-    })
+    return res.status(201).json({ message: 'Solicitação enviada. Aguarde a liberação do acesso.' })
   }
 
   async me(req: Request, res: Response) {
@@ -162,12 +142,12 @@ export class AuthController {
         {
           userId: result.user.id,
           email: result.user.email,
-          role: 'USER',
+          role: result.user.role,
           provider: 'google',
         },
         process.env.JWT_SECRET!,
         {
-          expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+          expiresIn: (process.env.JWT_EXPIRES_IN || '7d') as SignOptions['expiresIn'],
         },
       )
 

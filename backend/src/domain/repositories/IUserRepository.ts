@@ -7,7 +7,7 @@ export interface CreateUserDTO {
   googleId?: string;
   picture?: string;
   provider: string;
-  role?: string;
+  role?: User['role'];
   active?: boolean;
 }
 
@@ -17,7 +17,7 @@ export interface UpdateUserDTO {
   password?: string;
   picture?: string;
   active?: boolean;
-  role?: string;
+  role?: User['role'];
 }
 
 export interface IUserRepository {
@@ -26,6 +26,6 @@ export interface IUserRepository {
   findById(id: string): Promise<User | null>;
   findByGoogleId(googleId: string): Promise<User | null>;
   update(id: string, data: UpdateUserDTO): Promise<User>;
-  updateAccessToken(id: string, accessToken: string): Promise<void>;
+  linkGoogleAccount(id: string, email: string, googleId: string, picture?: string): Promise<User>;
   findAll(limit?: number, offset?: number): Promise<User[]>;
 }

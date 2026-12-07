@@ -4,10 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, Eye, Loader2, Shield, ShieldOff } from "lucide-react";
+import { Search, Eye, Loader2, Shield } from "lucide-react";
 import BpoLayout from "@/components/BpoLayout";
 import { api } from "@/lib/api-client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 interface AssinanteUser {
   id: string;
@@ -85,27 +85,6 @@ export default function Assinantes() {
       setUserPayments([]);
     } finally {
       setPaymentsLoading(false);
-    }
-  };
-
-  const queryClient = useQueryClient();
-  const [roleLoading, setRoleLoading] = useState<string | null>(null);
-
-  const handleToggleRole = async (user: AssinanteUser) => {
-    const roleLabels: Record<string, string> = { USER: 'Usuário', ADMIN: 'Admin', SUPER_ADMIN: 'Super Admin' };
-    const nextRoleLabels: Record<string, string> = { USER: 'Admin', ADMIN: 'Super Admin', SUPER_ADMIN: 'Usuário' };
-    const confirmMsg = `Alterar "${user.name}" de ${roleLabels[user.role] || user.role} para ${nextRoleLabels[user.role] || 'Usuário'}?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
-    try {
-      setRoleLoading(user.id);
-      await api.patch(`/saas/admin/users/${user.id}/role`);
-      queryClient.invalidateQueries({ queryKey: ["saas-admin-users"] });
-    } catch {
-      // toast já é exibido pelo interceptor
-    } finally {
-      setRoleLoading(null);
     }
   };
 
@@ -258,30 +237,6 @@ export default function Assinantes() {
                                 <Eye className="w-4 h-4" />
                               </Button>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleToggleRole(user)}
-                              disabled={roleLoading === user.id}
-                              className={
-                                user.role === 'SUPER_ADMIN' ? 'text-red-600 hover:text-red-700 hover:bg-red-100' :
-                                user.role === 'ADMIN' ? 'text-purple-600 hover:text-purple-700 hover:bg-purple-100' :
-                                'text-charcoal-light hover:text-charcoal hover:bg-charcoal/5'
-                              }
-                              title={
-                                user.role === 'SUPER_ADMIN' ? 'Rebaixar para USER' :
-                                user.role === 'ADMIN' ? 'Promover a SUPER_ADMIN' :
-                                'Tornar Admin'
-                              }
-                            >
-                              {roleLoading === user.id ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                              ) : user.role === 'SUPER_ADMIN' ? (
-                                <ShieldOff className="w-4 h-4" />
-                              ) : (
-                                <Shield className="w-4 h-4" />
-                              )}
-                            </Button>
                           </div>
                         </td>
                       </tr>

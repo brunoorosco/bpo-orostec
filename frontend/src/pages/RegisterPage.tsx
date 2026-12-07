@@ -4,7 +4,6 @@ import { Lock, Mail, User, Eye, EyeOff, ArrowRight, Shield } from "lucide-react"
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { authAPI } from "@/lib/api-client";
-import { getRedirectPath, getSavedAccessType } from "@/lib/redirect-helper";
 
 export default function RegisterPage() {
   const [, setLocation] = useLocation();
@@ -35,23 +34,13 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      // Fazer registro na API
       const response = await authAPI.register({
         name: formData.name,
         email: formData.email,
         password: formData.password,
-        role: 'USER' // Role padrão para novos registros
       });
-      
-      console.log('[RegisterPage] Registro bem-sucedido:', response);
-      toast.success("Conta criada com sucesso!");
-
-      // Obter tipo de acesso (se houver algum salvo anteriormente)
-      const accessType = getSavedAccessType();
-      
-      // Redirecionar para a página correta baseado no role do usuário
-      const redirectPath = getRedirectPath(response.user.role, accessType || undefined);
-      setLocation(redirectPath);
+      toast.success(response.message);
+      setLocation("/login");
     } catch (error: any) {
       console.error("Erro no registro:", error);
 

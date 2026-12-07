@@ -24,11 +24,15 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  clientId  String?
+  client    Client? @relation("ClientAccess", fields: [clientId], references: [id], onDelete: SetNull)
+
   // Relações
   auditLogs     AuditLog[]
   clients       Client[]          @relation("ResponsibleUser")
   subscription  SaasSubscription?
 
+  @@index([clientId])
   @@map("users")
 }
 
@@ -59,6 +63,7 @@ model Client {
 
   // Relações
   responsible      User?              @relation("ResponsibleUser", fields: [responsibleId], references: [id])
+  members          User[]             @relation("ClientAccess")
   reconciliations  Reconciliation[]
   cashFlows        CashFlowMovement[]
 

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
+import { clientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -14,20 +15,28 @@ const createClientSchema = z.object({
   plan: z.string(),
   monthlyValue: z.number().positive(),
   notes: z.string().optional(),
+  responsibleId: z.string().optional(),
 });
 
 const updateClientSchema = createClientSchema.partial();
 
-export class ClientController {
-  private userScope(req: Request): any {
-    if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN') return {};
-    return { responsibleId: req.user!.id };
-  }
+async function resolveResponsible(req: Request, requestedId?: string) {
+  const actor = req.user!;
+  if (actor.role !== 'SUPER_ADMIN' || !requestedId) return undefined;
 
+  const responsible = await prisma.user.findFirst({
+    where: { id: requestedId, role: { in: ['ADMIN', 'SUPER_ADMIN'] }, active: true },
+    select: { id: true },
+  });
+  if (!responsible) throw new AppError('Selecione um administrador ativo', 400);
+  return responsible.id;
+}
+
+export class ClientController {
   async list(req: Request, res: Response) {
     const { search, status } = req.query;
 
-    const where: any = { ...this.userScope(req) };
+    const where: any = { ...clientScope(req.user!) };
 
     if (search) {
       where.OR = [
@@ -61,9 +70,9 @@ export class ClientController {
   }
 
   async show(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
-    const where: any = { id, ...this.userScope(req) };
+    const where: any = { id, AND: clientScope(req.user!) };
 
     const client = await prisma.client.findFirst({
       where,
@@ -94,7 +103,7 @@ export class ClientController {
   }
 
   async create(req: Request, res: Response) {
-    const data = createClientSchema.parse(req.body);
+    const { responsibleId, ...data } = createClientSchema.parse(req.body);
 
     const cnpjExists = await prisma.client.findUnique({
       where: { cnpj: data.cnpj },
@@ -108,7 +117,7 @@ export class ClientController {
       data: {
         ...data,
         status: 'active',
-        responsibleId: req.user!.id,
+        responsibleId: await resolveResponsible(req, responsibleId) ?? req.user!.id,
       },
       include: {
         responsible: {
@@ -125,10 +134,10 @@ export class ClientController {
   }
 
   async update(req: Request, res: Response) {
-    const { id } = req.params;
-    const data = updateClientSchema.parse(req.body);
+    const id = z.string().parse(req.params.id);
+    const { responsibleId, ...data } = updateClientSchema.parse(req.body);
 
-    const where: any = { id, ...this.userScope(req) };
+    const where: any = { id, AND: clientScope(req.user!) };
 
     const clientExists = await prisma.client.findFirst({ where });
 
@@ -137,10 +146,10 @@ export class ClientController {
     }
 
     const client = await prisma.client.update({
-      where: { id },
+      where,
       data: {
         ...data,
-        responsibleId: undefined,
+        responsibleId: await resolveResponsible(req, responsibleId),
       },
       include: {
         responsible: {
@@ -157,9 +166,9 @@ export class ClientController {
   }
 
   async delete(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
-    const where: any = { id, ...this.userScope(req) };
+    const where: any = { id, AND: clientScope(req.user!) };
 
     const clientExists = await prisma.client.findFirst({ where });
 
@@ -168,16 +177,16 @@ export class ClientController {
     }
 
     await prisma.client.delete({
-      where: { id },
+      where,
     });
 
     return res.status(204).send();
   }
 
   async deactivate(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
-    const where: any = { id, ...this.userScope(req) };
+    const where: any = { id, AND: clientScope(req.user!) };
 
     const client = await prisma.client.findFirst({ where });
 
@@ -186,7 +195,7 @@ export class ClientController {
     }
 
     const updated = await prisma.client.update({
-      where: { id },
+      where,
       data: { status: 'inactive' },
     });
 

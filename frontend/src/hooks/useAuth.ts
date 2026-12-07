@@ -1,7 +1,10 @@
-import { useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback } from "react";
 import type { User } from "@/types";
 
+export const VerifiedUserContext = createContext<User | null>(null);
+
 export function useAuth() {
+  const verifiedUser = useContext(VerifiedUserContext);
   // Lazy initialization - carrega do localStorage apenas 1x na inicialização
   const [user, setUser] = useState<User | null>(() => {
     console.log('[useAuth SIMPLIFIED] Inicializando estado do usuário');
@@ -50,10 +53,10 @@ export function useAuth() {
   }, []);
 
   return {
-    user,
+    user: verifiedUser ?? user,
     loading,
     error: null,
-    isAuthenticated: !!user,
+    isAuthenticated: !!(verifiedUser ?? user),
     logout,
     refresh,
   };

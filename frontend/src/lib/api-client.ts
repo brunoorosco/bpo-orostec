@@ -69,7 +69,6 @@ export interface RegisterDTO {
   name: string;
   email: string;
   password: string;
-  role?: 'ADMIN' | 'USER';
 }
 
 export interface AuthResponse {
@@ -101,10 +100,8 @@ export const authAPI = {
     return response.data;
   },
 
-  register: async (data: RegisterDTO): Promise<AuthResponse> => {
-    const response = await api.post<AuthResponse>('/auth/register', data);
-    localStorage.setItem('hw-token', response.data.token);
-    localStorage.setItem('hw-user', JSON.stringify(response.data.user));
+  register: async (data: RegisterDTO) => {
+    const response = await api.post<{ message: string }>('/auth/register', data);
     return response.data;
   },
 

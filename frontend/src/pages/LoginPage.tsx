@@ -79,12 +79,12 @@ function LoginForm() {
     setIsGoogleLoading(true);
     try {
       const response = await authAPI.googleLogin({
-        credential: tokenResponse.access_token, // ✅ correto para flow: "auth-code"
+        credential: tokenResponse.access_token,
       });
       if (!response.user || !response.token)
         throw new Error("Resposta inválida");
       toast.success("Login com Google realizado com sucesso!");
-      setLocation("/bpo/dashboard");
+      setLocation(getRedirectPath(response.user.role, getSavedAccessType() ?? undefined));
     } catch (error: any) {
       const message =
         error.response?.data?.message ||

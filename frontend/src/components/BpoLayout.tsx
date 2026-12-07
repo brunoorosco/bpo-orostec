@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard,
@@ -10,10 +10,8 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
-  Building2,
   CreditCard,
   UserCog,
-  ChevronDown,
   Shield,
   Receipt,
 } from "lucide-react";
@@ -33,11 +31,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import Breadcrumbs from "./Breadcrumbs";
 import ThemeToggle from "./ThemeToggle";
 
@@ -53,16 +46,15 @@ const bpoMenuItems = [
   { icon: FileText, label: "Relatórios", path: "/bpo/reports" },
 ];
 
-const diretoriaMenuItems = [
-  { icon: CreditCard, label: "Planos", path: "/bpo/plans" },
-  { icon: UserCog, label: "Usuários", path: "/bpo/users" },
-];
+const usersMenuItem = { icon: UserCog, label: "Usuários", path: "/bpo/users" };
 
-const adminMenuItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/bpo/admin" },
+const platformMenuItems = [
+  { icon: Shield, label: "Visão geral", path: "/bpo/admin" },
+  { icon: UserCog, label: "Usuários e acessos", path: "/bpo/users" },
   { icon: Users, label: "Assinantes", path: "/bpo/admin/assinantes" },
-  { icon: CreditCard, label: "Planos", path: "/bpo/admin/plans" },
+  { icon: CreditCard, label: "Planos da plataforma", path: "/bpo/admin/plans" },
   { icon: Receipt, label: "Pagamentos", path: "/bpo/admin/payments" },
+  { icon: CreditCard, label: "Planos BPO", path: "/bpo/plans" },
 ];
 
 function NavLink({
@@ -81,7 +73,7 @@ function NavLink({
   onClick?: () => void;
 }) {
   const link = (
-    <Link href={href}>
+    <Link href={href} aria-label={collapsed ? label : undefined} aria-current={active ? "page" : undefined}>
       <motion.div
         whileHover={{ x: collapsed ? 0 : 4 }}
         onClick={onClick}
@@ -121,29 +113,40 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  const isDiretoriaPage =
-    location === "/bpo/plans" || location === "/bpo/users";
-  const [diretoriaOpen, setDiretoriaOpen] = useState(isDiretoriaPage);
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const isAdmin = user?.role === "ADMIN";
+  const roleLabel = isSuperAdmin ? "Super-admin" : isAdmin ? "Administrador do espaço" : "Acesso de consulta";
+  const workspaceMenuItems = isAdmin ? [...bpoMenuItems, usersMenuItem] : bpoMenuItems;
+  const homePath = isSuperAdmin ? "/bpo/admin" : "/bpo/dashboard";
 
-  const isAdminPage =
-    location.startsWith("/bpo/admin/");
-  const [adminOpen, setAdminOpen] = useState(isAdminPage);
-
-  console.log('[BpoLayout] user data:', user, 'isAdmin:', user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "admin", 'isSuperAdmin:', user?.role === "SUPER_ADMIN" || user?.role === "super_admin");
-  const isAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "admin";
-  const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "super_admin";
-
-  const handleLogout = () => {
-    logout?.();
-  };
-
-  useEffect(() => {
-    if (isDiretoriaPage) setDiretoriaOpen(true);
-  }, [isDiretoriaPage]);
-
-  useEffect(() => {
-    if (isAdminPage) setAdminOpen(true);
-  }, [isAdminPage]);
+  function renderNavigation(collapsed = false, onNavigate?: () => void) {
+    return (
+      <>
+        {isSuperAdmin && (
+          <div className="space-y-1 pb-3 mb-3 border-b border-gold/20">
+            {!collapsed && (
+              <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-gold">
+                Administração da plataforma
+              </p>
+            )}
+            {platformMenuItems.map(item => (
+              <NavLink key={item.path} href={item.path} active={location === item.path}
+                collapsed={collapsed} icon={item.icon} label={item.label} onClick={onNavigate} />
+            ))}
+          </div>
+        )}
+        {!collapsed && isSuperAdmin && (
+          <p className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-gold">
+            Operação BPO
+          </p>
+        )}
+        {workspaceMenuItems.map(item => (
+          <NavLink key={item.path} href={item.path} active={location === item.path}
+            collapsed={collapsed} icon={item.icon} label={item.label} onClick={onNavigate} />
+        ))}
+      </>
+    );
+  }
 
   const sidebarWidth = sidebarCollapsed ? "w-20" : "w-72";
 
@@ -156,7 +159,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
         >
           {/* Logo and Toggle */}
           <div className="p-6 border-b-2 border-gold/30 relative">
-            <Link href="/bpo/dashboard">
+            <Link href={homePath}>
               <div
                 className={`font-bold text-gold-light cursor-pointer transition-all ${
                   sidebarCollapsed ? "text-xl text-center" : "text-3xl"
@@ -174,7 +177,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
                 <p className="text-gold text-sm font-semibold truncate">
                   {user.name}
                 </p>
-                <p className="text-cream/70 text-xs truncate">{user.email}</p>
+                <p className="text-cream/70 text-xs truncate">{roleLabel}</p>
               </div>
             )}
 
@@ -193,123 +196,8 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
             </Button>
           </div>
 
-          {/* Menu Items */}
-          <nav className="flex-1 p-4 space-y-2">
-            {bpoMenuItems.map((item, index) => (
-              <NavLink
-                key={index}
-                href={item.path}
-                active={location === item.path}
-                collapsed={sidebarCollapsed}
-                icon={item.icon}
-                label={item.label}
-              />
-            ))}
-
-            {/* Diretoria - visible only for SUPER_ADMIN */}
-            {isSuperAdmin && (
-              !sidebarCollapsed ? (
-              <Collapsible open={diretoriaOpen} onOpenChange={setDiretoriaOpen}>
-                <CollapsibleTrigger asChild>
-                  <motion.div
-                    whileHover={{ x: 4 }}
-                    className="flex items-center justify-between gap-3 px-4 py-3 rounded-sm cursor-pointer transition-all duration-300 text-cream hover:bg-emerald-light hover:text-gold"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Building2 className="w-5 h-5 shrink-0" />
-                      <span className="font-medium">Diretoria</span>
-                    </div>
-                    <ChevronDown
-                      className={`w-4 h-4 transition-transform ${diretoriaOpen ? "rotate-180" : ""}`}
-                    />
-                  </motion.div>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="space-y-1 mt-1">
-                  {diretoriaMenuItems.map((item, index) => {
-                    const isActive = location === item.path;
-                    const Icon = item.icon;
-                    return (
-                      <Link key={index} href={item.path}>
-                        <motion.div
-                          whileHover={{ x: 4 }}
-                          className={`
-                            flex items-center gap-2 px-3 pl-10 py-2 rounded-sm cursor-pointer transition-all duration-300
-                            ${isActive ? "bg-gold text-emerald-dark font-semibold shadow-lg" : "text-cream hover:bg-emerald-light hover:text-gold"}
-                          `}
-                        >
-                          <Icon className="w-4 h-4 shrink-0" />
-                          <span className="text-sm font-medium truncate">{item.label}</span>
-                        </motion.div>
-                      </Link>
-                    );
-                  })}
-                </CollapsibleContent>
-              </Collapsible>
-            ) : (
-              diretoriaMenuItems.map((item, index) => (
-                <NavLink
-                  key={index}
-                  href={item.path}
-                  active={location === item.path}
-                  collapsed={true}
-                  icon={item.icon}
-                  label={`Diretoria - ${item.label}`}
-                />
-              ))
-            ))}
-
-            {/* Administração - visible only for ADMIN role */}
-            {isAdmin && (
-              !sidebarCollapsed ? (
-                <Collapsible open={adminOpen} onOpenChange={setAdminOpen}>
-                  <CollapsibleTrigger asChild>
-                    <motion.div
-                      whileHover={{ x: 4 }}
-                      className="flex items-center justify-between gap-3 px-4 py-3 rounded-sm cursor-pointer transition-all duration-300 text-cream hover:bg-emerald-light hover:text-gold"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Shield className="w-5 h-5 shrink-0" />
-                        <span className="font-medium">Administração</span>
-                      </div>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform ${adminOpen ? "rotate-180" : ""}`}
-                      />
-                    </motion.div>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="space-y-1 mt-1">
-                    {adminMenuItems.map((item, index) => {
-                      const isActive = location === item.path;
-                      const Icon = item.icon;
-                      return (
-                        <Link key={index} href={item.path}>
-                          <motion.div
-                            whileHover={{ x: 4 }}
-                            className={`
-                              flex items-center gap-2 px-3 pl-10 py-2 rounded-sm cursor-pointer transition-all duration-300
-                              ${isActive ? "bg-gold text-emerald-dark font-semibold shadow-lg" : "text-cream hover:bg-emerald-light hover:text-gold"}
-                            `}
-                          >
-                            <Icon className="w-4 h-4 shrink-0" />
-                            <span className="text-sm font-medium truncate">{item.label}</span>
-                          </motion.div>
-                        </Link>
-                      );
-                    })}
-                  </CollapsibleContent>
-                </Collapsible>
-              ) : (
-                adminMenuItems.map((item, index) => (
-                  <NavLink
-                    key={index}
-                    href={item.path}
-                    active={location === item.path}
-                    collapsed={true}
-                    icon={item.icon}
-                    label={`Admin - ${item.label}`}
-                  />
-                ))
-              )
-            )}
+          <nav className="flex-1 p-4 space-y-2" aria-label="Navegação BPO">
+            {renderNavigation(sidebarCollapsed)}
           </nav>
 
           {/* Theme Toggle and Logout */}
@@ -324,7 +212,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
                     <motion.button
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
-                      onClick={handleLogout}
+                      onClick={logout}
                       className="w-full flex items-center justify-center px-4 py-3 rounded-sm text-cream hover:bg-red-900/30 hover:text-red-400 transition-all duration-300"
                     >
                       <LogOut className="w-5 h-5" />
@@ -338,7 +226,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  onClick={handleLogout}
+                  onClick={logout}
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-sm text-cream hover:bg-red-900/30 hover:text-red-400 transition-all duration-300"
                 >
                   <LogOut className="w-5 h-5" />
@@ -353,7 +241,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
       {/* Mobile Header */}
       <header className="lg:hidden fixed top-0 left-0 right-0 z-40 bg-emerald-dark border-b-2 border-gold/30 px-4 py-3">
         <div className="flex items-center justify-between">
-          <Link href="/bpo/dashboard">
+          <Link href={homePath}>
             <div
               className="text-2xl font-bold text-gold-light cursor-pointer"
               style={{ fontFamily: "'Playfair Display', serif" }}
@@ -367,6 +255,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
               <Button
                 variant="ghost"
                 size="icon"
+                aria-label="Abrir navegação"
                 className="text-gold hover:bg-emerald-light hover:text-gold"
               >
                 <Menu className="w-6 h-6" />
@@ -391,67 +280,21 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
                         {user.name}
                       </p>
                       <p className="text-cream/70 text-xs truncate">
-                        {user.email}
+                        {roleLabel}
                       </p>
                     </div>
                   )}
                 </SheetHeader>
 
-                <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                  {bpoMenuItems.map((item, index) => {
-                    const isActive = location === item.path;
-                    const Icon = item.icon;
-                    return (
-                      <Link key={index} href={item.path}>
-                        <div
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={`
-                            flex items-center gap-3 px-4 py-3 rounded-sm cursor-pointer transition-all duration-300
-                            ${isActive ? "bg-gold text-emerald-dark font-semibold shadow-lg" : "text-cream hover:bg-emerald-light hover:text-gold"}
-                          `}
-                        >
-                          <Icon className="w-5 h-5" />
-                          <span className="font-medium">{item.label}</span>
-                        </div>
-                      </Link>
-                    );
-                  })}
-
-                  {/* Mobile admin menu */}
-            {isAdmin && (
-                    <>
-                      <div className="pt-4 border-t border-gold/20">
-                        <p className="text-gold text-xs font-semibold uppercase tracking-wider px-4 mb-2">
-                          Administração
-                        </p>
-                        {adminMenuItems.map((item, index) => {
-                          const isActive = location === item.path;
-                          const Icon = item.icon;
-                          return (
-                            <Link key={index} href={item.path}>
-                              <div
-                                onClick={() => setMobileMenuOpen(false)}
-                                className={`
-                                  flex items-center gap-3 px-4 py-3 rounded-sm cursor-pointer transition-all duration-300
-                                  ${isActive ? "bg-gold text-emerald-dark font-semibold shadow-lg" : "text-cream hover:bg-emerald-light hover:text-gold"}
-                                `}
-                              >
-                                <Icon className="w-5 h-5" />
-                                <span className="font-medium">{item.label}</span>
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
+                <nav className="flex-1 p-4 space-y-2 overflow-y-auto" aria-label="Navegação BPO">
+                  {renderNavigation(false, () => setMobileMenuOpen(false))}
                 </nav>
 
                 <div className="p-4 border-t-2 border-gold/30">
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      handleLogout();
+                      logout();
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-sm text-cream hover:bg-red-900/30 hover:text-red-400 transition-all duration-300"
                   >

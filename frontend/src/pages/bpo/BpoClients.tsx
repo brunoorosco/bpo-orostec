@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/useAuth";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,9 +42,14 @@ interface User {
   id: string;
   name: string;
   email: string;
+  role: string;
+  active: boolean;
 }
 
 export default function BpoClients() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const canEdit = user?.role === "ADMIN" || isSuperAdmin;
   const [clients, setClients] = useState<Client[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -79,13 +85,13 @@ export default function BpoClients() {
       setLoading(true);
       const [clientsRes, plansRes, usersRes] = await Promise.all([
         api.get<Client[]>('/clients'),
-        api.get<Plan[]>('/plans'),
-        api.get<User[]>('/users'),
+        canEdit ? api.get<Plan[]>('/plans') : undefined,
+        isSuperAdmin ? api.get<User[]>('/users') : undefined,
       ]);
 
       setClients(clientsRes.data);
-      setPlans(plansRes.data);
-      setUsers(usersRes.data);
+      setPlans(plansRes?.data ?? []);
+      setUsers(usersRes?.data.filter(account => account.active && account.role !== "USER") ?? []);
     } catch (error: any) {
       console.error('Erro ao carregar dados:', error);
       toast.error('Erro ao carregar dados');
@@ -292,13 +298,13 @@ export default function BpoClients() {
           <h1 className="text-3xl md:text-4xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
             Clientes BPO
           </h1>
-          <Button 
+          {canEdit && (<Button
             onClick={openCreateDialog} 
             className="bg-gradient-to-r from-gold to-gold-dark text-white hover:from-gold-dark hover:to-gold transition-all duration-300 shadow-lg hover:shadow-xl"
           >
             <Plus className="w-4 h-4 mr-2" />
             Novo Cliente
-          </Button>
+          </Button>)}
         </div>
 
         {/* Stats */}
@@ -384,12 +390,12 @@ export default function BpoClients() {
                       <Button variant="outline" size="sm" onClick={() => openDetailsDialog(client)}>
                         <Eye className="w-4 h-4" />
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => openEditDialog(client)}>
+                      {canEdit && (<Button variant="outline" size="sm" onClick={() => openEditDialog(client)}>
                         <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => openDeleteDialog(client)} className="text-red-600 hover:text-red-700">
+                      </Button>)}
+                      {canEdit && (<Button variant="outline" size="sm" onClick={() => openDeleteDialog(client)} className="text-red-600 hover:text-red-700">
                         <Trash2 className="w-4 h-4" />
-                      </Button>
+                      </Button>)}
                     </div>
                   </div>
                 </CardContent>
@@ -492,6 +498,7 @@ export default function BpoClients() {
                   </SelectContent>
                 </Select>
               </div>
+              {isSuperAdmin && (
               <div>
                 <Label>Responsável</Label>
                 <Select value={formData.responsibleId} onValueChange={(value) => setFormData({...formData, responsibleId: value})}>
@@ -507,6 +514,7 @@ export default function BpoClients() {
                   </SelectContent>
                 </Select>
               </div>
+              )}
               <div className="col-span-2">
                 <Label>Observações</Label>
                 <Textarea value={formData.notes} onChange={(e) => setFormData({...formData, notes: e.target.value})} rows={3} />

@@ -11,7 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import BpoLayout from "@/components/BpoLayout";
 import { validateEmail } from "@/lib/validators";
-import { api } from "@/lib/api-client";
+import { useAuth } from "@/hooks/useAuth";
+import { Checkbox } from "@/components/ui/checkbox";
+import { api, clientsAPI } from "@/lib/api-client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface User {
@@ -20,6 +22,7 @@ interface User {
   email: string;
   role: "SUPER_ADMIN" | "ADMIN" | "USER";
   active: boolean;
+  clientId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,12 +32,20 @@ interface UserFormData {
   email: string;
   role: "SUPER_ADMIN" | "ADMIN" | "USER";
   password: string;
+  clientId: string | null;
+  active: boolean;
 }
 
-const emptyFormData: UserFormData = { name: "", email: "", role: "USER", password: "" };
+const emptyFormData: UserFormData = { name: "", email: "", role: "USER", password: "", clientId: null, active: true };
 
 export default function Users() {
   const queryClient = useQueryClient();
+  const { user: actor } = useAuth();
+  const isSuperAdmin = actor?.role.toUpperCase() === "SUPER_ADMIN";
+  const { data: clients = [] } = useQuery({
+    queryKey: ["access-clients", actor?.email],
+    queryFn: () => clientsAPI.list(),
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -86,7 +97,7 @@ export default function Users() {
 
   const openEditDialog = (user: User) => {
     setSelectedUser(user);
-    setFormData({ name: user.name, email: user.email, role: user.role, password: "" });
+    setFormData({ name: user.name, email: user.email, role: user.role, password: "", clientId: user.clientId, active: user.active });
     setIsEditDialogOpen(true);
   };
 
@@ -104,6 +115,10 @@ export default function Users() {
       toast.error("Email inválido");
       return;
     }
+    if (formData.password.length < 6) {
+      toast.error("A senha deve ter pelo menos 6 caracteres");
+      return;
+    }
     createMutation.mutate(formData);
   };
 
@@ -113,6 +128,8 @@ export default function Users() {
       name: formData.name,
       email: formData.email,
       role: formData.role,
+      active: formData.active,
+      clientId: formData.clientId,
     };
     if (formData.password) payload.password = formData.password;
     updateMutation.mutate({ id: selectedUser.id, data: payload });
@@ -123,6 +140,7 @@ export default function Users() {
     deleteMutation.mutate(selectedUser.id);
   };
 
+  const clientNames = new Map(clients.map(client => [client.id, client.name]));
   const filteredUsers = users.filter(
     (user) =>
       user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -137,7 +155,7 @@ export default function Users() {
             <h1 className="text-3xl md:text-4xl font-bold text-charcoal mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
               Gestão de Usuários
             </h1>
-            <p className="text-charcoal-light">Gerencie os usuários da plataforma</p>
+            <p className="text-charcoal-light">{isSuperAdmin ? "Gerencie os acessos da plataforma" : "Libere ou revogue o acesso dos usuários dos seus clientes"}</p>
           </div>
           <Button onClick={() => setIsCreateDialogOpen(true)} className="bg-gold hover:bg-gold-light text-emerald-dark font-semibold">
             <Plus className="w-4 h-4 mr-2" />
@@ -188,9 +206,11 @@ export default function Users() {
                           <Mail className="w-4 h-4" />
                           <span className="truncate">{user.email}</span>
                         </div>
-                        <p className="text-xs text-charcoal-light mt-2">
-                          Criado em {new Date(user.createdAt).toLocaleDateString("pt-BR")}
-                        </p>
+                        {user.clientId && (
+                          <p className="text-xs text-charcoal-light mt-2">
+                            Cliente vinculado: {clientNames.get(user.clientId) ?? "Carregando…"}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -242,9 +262,10 @@ export default function Users() {
                 <Label htmlFor="password" className="text-charcoal font-semibold">Senha *</Label>
                 <Input id="password" type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" className="bg-cream border-gold/20" />
               </div>
+              {isSuperAdmin && (
               <div className="grid gap-2">
                 <Label htmlFor="role" className="text-charcoal font-semibold">Perfil *</Label>
-                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"] })}>
+                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"], clientId: null })}>
                   <SelectTrigger className="bg-cream border-gold/20">
                     <SelectValue />
                   </SelectTrigger>
@@ -254,6 +275,22 @@ export default function Users() {
                     <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              )}
+              {formData.role === "USER" && (
+                <div className="grid gap-2">
+                  <Label htmlFor="client">Cliente vinculado</Label>
+                  <Select value={formData.clientId ?? ""} onValueChange={(clientId) => setFormData({ ...formData, clientId })}>
+                    <SelectTrigger id="client"><SelectValue placeholder="Selecione um cliente" /></SelectTrigger>
+                    <SelectContent>
+                      {clients.map(client => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Checkbox id="active" checked={formData.active} onCheckedChange={(active) => setFormData({ ...formData, active: active === true })} />
+                <Label htmlFor="active">Acesso liberado</Label>
               </div>
             </div>
             <DialogFooter>
@@ -289,9 +326,10 @@ export default function Users() {
                 <Label htmlFor="edit-password" className="text-charcoal font-semibold">Nova Senha (deixe em branco para manter)</Label>
                 <Input id="edit-password" type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" className="bg-cream border-gold/20" />
               </div>
+              {isSuperAdmin && (
               <div className="grid gap-2">
                 <Label htmlFor="edit-role" className="text-charcoal font-semibold">Perfil *</Label>
-                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"] })}>
+                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"], clientId: null })}>
                   <SelectTrigger className="bg-cream border-gold/20">
                     <SelectValue />
                   </SelectTrigger>
@@ -301,6 +339,22 @@ export default function Users() {
                     <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              )}
+              {formData.role === "USER" && (
+                <div className="grid gap-2">
+                  <Label htmlFor="edit-client">Cliente vinculado</Label>
+                  <Select value={formData.clientId ?? ""} onValueChange={(clientId) => setFormData({ ...formData, clientId })}>
+                    <SelectTrigger id="edit-client"><SelectValue placeholder="Selecione um cliente" /></SelectTrigger>
+                    <SelectContent>
+                      {clients.map(client => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Checkbox id="edit-active" checked={formData.active} onCheckedChange={(active) => setFormData({ ...formData, active: active === true })} />
+                <Label htmlFor="edit-active">Acesso liberado</Label>
               </div>
             </div>
             <DialogFooter>

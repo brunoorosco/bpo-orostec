@@ -180,6 +180,13 @@ function DashboardLayoutContent({
 
           <SidebarContent className="gap-0">
             <SidebarMenu className="px-2 py-1">
+              {user?.role === "SUPER_ADMIN" && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton onClick={() => setLocation("/bpo/admin")} tooltip="Administração da plataforma">
+                    <span>Administração da plataforma</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               {menuItems.map(item => {
                 const isActive = location === item.path;
                 return (

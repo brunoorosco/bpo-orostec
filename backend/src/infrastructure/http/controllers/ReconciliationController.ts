@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
+import { clientScope, requireClient } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -17,38 +18,13 @@ const createReconciliationSchema = z.object({
 });
 
 export class ReconciliationController {
-  private async userClientIds(req: Request): Promise<string[]> {
-    if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN') return [];
-    const clients = await prisma.client.findMany({
-      where: { responsibleId: req.user!.id },
-      select: { id: true },
-    });
-    return clients.map(c => c.id);
-  }
-
-  private async userScope(req: Request): Promise<any> {
-    if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN') return {};
-    const ids = await this.userClientIds(req);
-    return { clientId: { in: ids } };
-  }
-
-  private async validateClientAccess(req: Request, clientId: string): Promise<void> {
-    if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN') return;
-    const client = await prisma.client.findFirst({
-      where: { id: clientId, responsibleId: req.user!.id },
-    });
-    if (!client) {
-      throw new AppError('Cliente não encontrado', 404);
-    }
-  }
-
   async list(req: Request, res: Response) {
     const { clientId, status } = req.query;
-    const scope = await this.userScope(req);
+    const scope = { client: clientScope(req.user!) };
 
     const where: any = { ...scope };
 
-    if (clientId) {
+    if (typeof clientId === 'string') {
       where.clientId = clientId;
     }
 
@@ -81,8 +57,8 @@ export class ReconciliationController {
   }
 
   async show(req: Request, res: Response) {
-    const { id } = req.params;
-    const scope = await this.userScope(req);
+    const id = z.string().parse(req.params.id);
+    const scope = { client: clientScope(req.user!) };
 
     const where: any = { id, ...scope };
 
@@ -109,7 +85,7 @@ export class ReconciliationController {
   async create(req: Request, res: Response) {
     const data = createReconciliationSchema.parse(req.body);
 
-    await this.validateClientAccess(req, data.clientId);
+    await requireClient(req.user!, data.clientId);
 
     const reconciliation = await prisma.reconciliation.create({
       data: {
@@ -126,14 +102,24 @@ export class ReconciliationController {
   }
 
   async update(req: Request, res: Response) {
-    const { id } = req.params;
-    const data = req.body;
+    const id = z.string().parse(req.params.id);
+    const data = createReconciliationSchema.partial().extend({
+      status: z.enum(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'DELAYED']).optional(),
+      startDate: z.string().optional(),
+      dueDate: z.string().nullable().optional(),
+      responsible: z.string().nullable().optional(),
+      observations: z.string().nullable().optional(),
+      endBalance: z.number().nullable().optional(),
+      bankBalance: z.number().nullable().optional(),
+      systemBalance: z.number().nullable().optional(),
+      difference: z.number().nullable().optional(),
+    }).parse(req.body);
 
     if (data.clientId) {
-      await this.validateClientAccess(req, data.clientId);
+      await requireClient(req.user!, data.clientId);
     }
 
-    const scope = await this.userScope(req);
+    const scope = { client: clientScope(req.user!) };
     const where: any = { id, ...scope };
 
     const existing = await prisma.reconciliation.findFirst({ where });
@@ -143,10 +129,11 @@ export class ReconciliationController {
     }
 
     const reconciliation = await prisma.reconciliation.update({
-      where: { id },
+      where,
       data: {
         ...data,
-        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
+        dueDate: data.dueDate === null ? null : data.dueDate ? new Date(data.dueDate) : undefined,
+        startDate: data.startDate ? new Date(data.startDate) : undefined,
         completedAt: data.status === 'COMPLETED' ? new Date() : undefined,
       },
       include: {
@@ -158,9 +145,9 @@ export class ReconciliationController {
   }
 
   async delete(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
-    const scope = await this.userScope(req);
+    const scope = { client: clientScope(req.user!) };
     const where: any = { id, ...scope };
 
     const existing = await prisma.reconciliation.findFirst({ where });
@@ -170,7 +157,7 @@ export class ReconciliationController {
     }
 
     await prisma.reconciliation.delete({
-      where: { id },
+      where,
     });
 
     return res.status(204).send();

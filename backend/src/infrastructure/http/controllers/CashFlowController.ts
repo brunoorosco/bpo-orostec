@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
+import { clientScope, requireClient } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 import { CashFlowCache } from '../../cache/CashFlowCache';
 
@@ -17,37 +18,21 @@ const createCashFlowSchema = z.object({
   observation: z.string().optional(),
 });
 
+const cashFlowQuery = z.object({
+  clientId: z.string().min(1).optional(),
+  type: z.enum(['ENTRADA', 'SAIDA']).optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+});
+
 export class CashFlowController {
   private cache = CashFlowCache.getInstance();
 
-  private async validateClientAccess(req: Request, clientId: string): Promise<void> {
-    if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN') return;
-    const client = await prisma.client.findFirst({
-      where: { id: clientId, responsibleId: req.user!.id },
-    });
-    if (!client) {
-      throw new AppError('Cliente não encontrado', 404);
-    }
-  }
-
-  private async buildClientScope(req: Request): Promise<any> {
-    if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN') return {};
-    const clients = await prisma.client.findMany({
-      where: { responsibleId: req.user!.id },
-      select: { id: true },
-    });
-    const ids = clients.map(c => c.id);
-    if (ids.length === 0) {
-      return { id: '__NONE__' };
-    }
-    return { clientId: { in: ids } };
-  }
-
   async list(req: Request, res: Response) {
-    const { clientId, type, startDate, endDate } = req.query as Record<string, string | undefined>;
+    const { clientId, type, startDate, endDate } = cashFlowQuery.parse(req.query);
 
     if (clientId) {
-      await this.validateClientAccess(req, clientId);
+      await requireClient(req.user!, clientId);
     }
 
     const cacheKey = `list:${clientId || 'all'}:${type || 'all'}:${startDate || ''}:${endDate || ''}`;
@@ -59,7 +44,7 @@ export class CashFlowController {
       }
     }
 
-    const userScope = await this.buildClientScope(req);
+    const userScope = { client: clientScope(req.user!) };
     const where: any = { ...userScope };
 
     if (clientId) {
@@ -103,9 +88,9 @@ export class CashFlowController {
   }
 
   async show(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
-    const userScope = await this.buildClientScope(req);
+    const userScope = { client: clientScope(req.user!) };
 
     const movement = await prisma.cashFlowMovement.findFirst({
       where: { id, ...userScope },
@@ -124,7 +109,7 @@ export class CashFlowController {
   async create(req: Request, res: Response) {
     const data = createCashFlowSchema.parse(req.body);
 
-    await this.validateClientAccess(req, data.clientId);
+    await requireClient(req.user!, data.clientId);
 
     const movement = await prisma.cashFlowMovement.create({
       data: {
@@ -143,14 +128,16 @@ export class CashFlowController {
   }
 
   async update(req: Request, res: Response) {
-    const { id } = req.params;
-    const data = req.body;
+    const id = z.string().parse(req.params.id);
+    const data = createCashFlowSchema.partial().extend({
+      status: z.string().optional(),
+    }).parse(req.body);
 
     if (data.clientId) {
-      await this.validateClientAccess(req, data.clientId);
+      await requireClient(req.user!, data.clientId);
     }
 
-    const userScope = await this.buildClientScope(req);
+    const userScope = { client: clientScope(req.user!) };
 
     const existing = await prisma.cashFlowMovement.findFirst({
       where: { id, ...userScope },
@@ -161,10 +148,8 @@ export class CashFlowController {
       throw new AppError('Movimentação não encontrada', 404);
     }
 
-    this.cache.clear(existing.clientId);
-
     const movement = await prisma.cashFlowMovement.update({
-      where: { id },
+      where: { id, ...userScope },
       data: {
         ...data,
         date: data.date ? new Date(data.date) : undefined,
@@ -174,6 +159,7 @@ export class CashFlowController {
       },
     });
 
+    this.cache.clear(existing.clientId);
     if (data.clientId && data.clientId !== existing.clientId) {
       this.cache.clear(data.clientId);
     }
@@ -182,9 +168,9 @@ export class CashFlowController {
   }
 
   async delete(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
-    const userScope = await this.buildClientScope(req);
+    const userScope = { client: clientScope(req.user!) };
 
     const movement = await prisma.cashFlowMovement.findFirst({
       where: { id, ...userScope },
@@ -195,20 +181,19 @@ export class CashFlowController {
       throw new AppError('Movimentação não encontrada', 404);
     }
 
-    this.cache.clear(movement.clientId);
-
     await prisma.cashFlowMovement.delete({
-      where: { id },
+      where: { id, ...userScope },
     });
 
+    this.cache.clear(movement.clientId);
     return res.status(204).send();
   }
 
   async summary(req: Request, res: Response) {
-    const { clientId, startDate, endDate } = req.query as Record<string, string | undefined>;
+    const { clientId, startDate, endDate } = cashFlowQuery.parse(req.query);
 
     if (clientId) {
-      await this.validateClientAccess(req, clientId);
+      await requireClient(req.user!, clientId);
     }
 
     const cacheKey = `summary:${clientId || 'all'}:${startDate || ''}:${endDate || ''}`;
@@ -220,7 +205,7 @@ export class CashFlowController {
       }
     }
 
-    const userScope = await this.buildClientScope(req);
+    const userScope = { client: clientScope(req.user!) };
     const where: any = { ...userScope };
 
     if (clientId) {

@@ -4,12 +4,12 @@ export namespace TLoginGoogleUsecase {
   }
 
   export interface Result {
-    accessToken: string;
     user: {
       id: string;
       name: string;
       email: string;
       picture?: string;
+      role: string;
     };
   }
 }

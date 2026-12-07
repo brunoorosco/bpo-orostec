@@ -64,15 +64,12 @@ export class PrismaUserRepository implements IUserRepository {
     return this.mapToDomain(user);
   }
 
-  async updateAccessToken(id: string, accessToken: string): Promise<void> {
-    // Store access token in a session/cache if needed
-    // This is a placeholder - adjust based on your token storage strategy
-    await this.prisma.user.update({
-      where: { id },
-      data: {
-        updatedAt: new Date(),
-      },
+  async linkGoogleAccount(id: string, email: string, googleId: string, picture?: string): Promise<User> {
+    const user = await this.prisma.user.update({
+      where: { id, email, active: true, AND: { googleId: null } },
+      data: { googleId, picture, provider: AuthProvider.GOOGLE },
     });
+    return this.mapToDomain(user);
   }
 
   async findAll(limit: number = 50, offset: number = 0): Promise<User[]> {

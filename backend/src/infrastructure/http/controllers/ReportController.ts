@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import PDFDocument from 'pdfkit';
+import { z } from 'zod';
+import { clientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -15,26 +17,21 @@ function formatDate(date: Date | string): string {
 
 export class ReportController {
   async cashFlowReport(req: Request, res: Response) {
-    const { clientId, startDate, endDate } = req.query as Record<string, string | undefined>;
-
-    if (!clientId) {
-      throw new AppError('clientId é obrigatório', 400);
-    }
-
-    const clientWhere: any = { id: clientId };
-    if (req.user?.role !== 'SUPER_ADMIN' && req.user?.role !== 'ADMIN') {
-      clientWhere.responsibleId = req.user!.id;
-    }
+    const { clientId, startDate, endDate } = z.object({
+      clientId: z.string().min(1),
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+    }).parse(req.query);
 
     const client = await prisma.client.findFirst({
-      where: clientWhere,
+      where: { AND: [{ id: clientId }, clientScope(req.user!)] },
     });
 
     if (!client) {
       throw new AppError('Cliente não encontrado', 404);
     }
 
-    const where: any = { clientId };
+    const where: any = { clientId, client: clientScope(req.user!) };
 
     if (startDate || endDate) {
       where.date = {};

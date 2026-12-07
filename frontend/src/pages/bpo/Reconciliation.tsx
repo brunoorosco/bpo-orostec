@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/useAuth";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,8 @@ interface Reconciliation {
 }
 
 export default function Reconciliation() {
+  const { user } = useAuth();
+  const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const [reconciliations, setReconciliations] = useState<Reconciliation[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
@@ -278,13 +281,13 @@ export default function Reconciliation() {
           <h1 className="text-3xl md:text-4xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
             Reconciliações Bancárias
           </h1>
-          <Button 
+          {canEdit && (<Button
             onClick={openCreateDialog} 
             className="bg-gradient-to-r from-gold to-gold-dark text-white hover:from-gold-dark hover:to-gold transition-all duration-300 shadow-lg hover:shadow-xl"
           >
             <Plus className="w-4 h-4 mr-2" />
             Nova Reconciliação
-          </Button>
+          </Button>)}
         </div>
 
         {/* Stats */}
@@ -377,12 +380,12 @@ export default function Reconciliation() {
                           <Eye className="w-4 h-4" />
                         </Button>
                       </Link>
-                      <Button variant="outline" size="sm" onClick={() => openEditDialog(recon)}>
+                      {canEdit && (<Button variant="outline" size="sm" onClick={() => openEditDialog(recon)}>
                         <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => openDeleteDialog(recon)} className="text-red-600 hover:text-red-700">
+                      </Button>)}
+                      {canEdit && (<Button variant="outline" size="sm" onClick={() => openDeleteDialog(recon)} className="text-red-600 hover:text-red-700">
                         <Trash2 className="w-4 h-4" />
-                      </Button>
+                      </Button>)}
                     </div>
                   </div>
                 </CardContent>

@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/useAuth";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,8 @@ function buildMonthlyData(movements: CashFlowMovement[]): MonthlyData[] {
 }
 
 export default function CashFlow() {
+  const { user } = useAuth();
+  const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClient, setSelectedClient] = useState<string>("");
   const [selectedPeriod, setSelectedPeriod] = useState("30");
@@ -508,13 +511,13 @@ export default function CashFlow() {
             <Download className="w-4 h-4 mr-2" />
             Exportar Relatório
           </Button>
-          <Button
+          {canEdit && (<Button
             onClick={() => setIsAddMovementDialogOpen(true)}
             className="bg-gold hover:bg-gold-light text-emerald-dark font-semibold"
           >
             <Plus className="w-4 h-4 mr-2" />
             Adicionar Movimentação
-          </Button>
+          </Button>)}
         </div>
 
         {/* Add Movement Dialog */}
@@ -699,22 +702,22 @@ export default function CashFlow() {
                 </div>
 
                 <div className="flex gap-2 pt-4 border-t border-gold/20">
-                  <Button
+                  {canEdit && (<Button
                     variant="outline"
                     className="flex-1 border-gold/30 hover:bg-gold/10"
                     onClick={goToEdit}
                   >
                     <Edit className="w-4 h-4 mr-2" />
                     Editar
-                  </Button>
-                  <Button
+                  </Button>)}
+                  {canEdit && (<Button
                     variant="outline"
                     className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
                     onClick={() => { setIsDetailsDialogOpen(false); confirmDelete(selectedMovement); }}
                   >
                     <Trash2 className="w-4 h-4 mr-2" />
                     Excluir
-                  </Button>
+                  </Button>)}
                 </div>
               </div>
             )}

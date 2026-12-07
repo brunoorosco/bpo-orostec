@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch, Redirect } from "wouter";
+import { Link, Route, Switch, Redirect } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { AccessTypeProvider } from "./contexts/AccessTypeContext";
@@ -9,8 +9,11 @@ import LandingPage from "./pages/LandingPage";
 import PricingPage from "./pages/PricingPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import { useAuth } from "./hooks/useAuth";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getRedirectPath } from "@/lib/redirect-helper";
+import { useAuth, VerifiedUserContext } from "@/hooks/useAuth";
+import { authAPI } from "@/lib/api-client";
+import { isAxiosError } from "axios";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 // Admin pages
@@ -54,82 +57,60 @@ function ProtectedRoute({
   adminOnly?: boolean;
   superAdminOnly?: boolean;
 }) {
-  const { isAuthenticated, loading, error, user } = useAuth();
+  const token = localStorage.getItem("hw-token");
+  const session = useQuery({
+    queryKey: ["session", token],
+    queryFn: async () => {
+      const user = await authAPI.me();
+      localStorage.setItem("hw-user", JSON.stringify(user));
+      return user;
+    },
+    enabled: !!token,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: true,
+  });
 
-  // Se estiver carregando, mostra loading
-  if (loading) {
-    console.log("[ProtectedRoute] Loading...");
+  if (!token) return <Redirect to="/login" />;
+  if (session.isError) {
+    if (isAxiosError(session.error) && session.error.response?.status === 401) {
+      localStorage.removeItem("hw-token");
+      localStorage.removeItem("hw-user");
+      return <Redirect to="/login" />;
+    }
     return (
-      <div className="min-h-screen bg-ivory flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-16 h-16 border-4 border-gold border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-charcoal font-semibold">Carregando...</p>
-        </div>
+      <div className="min-h-screen grid place-content-center gap-4 text-center">
+        <p>Não foi possível verificar seu acesso.</p>
+        <button className="underline" onClick={() => void session.refetch()}>Tentar novamente</button>
+      </div>
+    );
+  }
+  if (!session.data) {
+    return <p className="min-h-screen grid place-items-center">Verificando acesso…</p>;
+  }
+
+  const role = session.data.role;
+  if ((superAdminOnly && role !== "SUPER_ADMIN") ||
+      (adminOnly && role !== "SUPER_ADMIN" && role !== "ADMIN")) {
+    return (
+      <div className="min-h-screen grid place-content-center gap-4 px-6 text-center">
+        <h1 className="text-xl font-semibold">Sua conta não tem acesso a esta área</h1>
+        <p>Perfil atual: {role === "ADMIN" ? "Administrador do espaço" : "Usuário"}</p>
+        <Link href="/bpo/dashboard" className="underline">Voltar ao painel do BPO</Link>
       </div>
     );
   }
 
-  // Se não estiver autenticado E não houver token no localStorage, redireciona
-  if (!isAuthenticated && !localStorage.getItem("hw-token")) {
-    console.log(
-      "[ProtectedRoute] Não autenticado e sem token, redirecionando para /login"
-    );
-    return <Redirect to="/login" />;
-  }
+  return (
+    <VerifiedUserContext.Provider value={session.data}>
+      <Component />
+    </VerifiedUserContext.Provider>
+  );
+}
 
-  // Se há erro na API mas tem token, tenta usar dados do localStorage
-  if (error && !isAuthenticated) {
-    const userDataStr = localStorage.getItem("hw-user");
-    if (userDataStr) {
-      try {
-        const userData = JSON.parse(userDataStr);
-        console.log("[ProtectedRoute] Usando dados do localStorage:", userData);
-
-        // Verificar se é admin only
-        if (
-          adminOnly &&
-          userData.role !== "admin" &&
-          userData.role !== "ADMIN"
-        ) {
-          console.log(
-            "[ProtectedRoute] Não é admin (localStorage), deveria redirecionar para /dashboard"
-          );
-          console.log(
-            "[ProtectedRoute] Mas vou renderizar mesmo assim para evitar loop"
-          );
-          // TEMPORARIAMENTE DESABILITADO PARA EVITAR LOOP
-          // return <Redirect to="/dashboard" />;
-        }
-
-        return <Component />;
-      } catch (e) {
-        console.error(
-          "[ProtectedRoute] Erro ao parsear dados do localStorage:",
-          e
-        );
-        console.log(
-          "[ProtectedRoute] Deveria redirecionar para /login, mas vou aguardar..."
-        );
-        // TEMPORARIAMENTE DESABILITADO
-        // return <Redirect to="/login" />;
-      }
-    }
-  }
-
-  // adminOnly não é mais necessário - todos acessam as mesmas páginas
-  // A diferença está nos menus que aparecem baseado no role
-  if (adminOnly) {
-    console.log("[ProtectedRoute] adminOnly está deprecated - ignorando");
-  }
-
-  const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "super_admin";
-  if (superAdminOnly && !isSuperAdmin) {
-    console.log("[ProtectedRoute] Acesso negado (superAdminOnly), redirect para /bpo/dashboard");
-    return <Redirect to="/bpo/dashboard" />;
-  }
-
-  console.log("[ProtectedRoute] Renderizando componente protegido");
-  return <Component />;
+function BpoHome() {
+  const { user } = useAuth();
+  return <Redirect to={getRedirectPath(user?.role, "bpo")} />;
 }
 
 function Router() {
@@ -163,8 +144,9 @@ function Router() {
       </Route>
 
       {/* BPO routes */}
-      {/* Redirect /bpo to /bpo/dashboard */}
-      <Route path="/bpo">{() => <Redirect to="/bpo/dashboard" />}</Route>
+      <Route path="/bpo">
+        {() => <ProtectedRoute component={BpoHome} />}
+      </Route>
       <Route path="/bpo/dashboard">
         {() => <ProtectedRoute component={BpoDashboard} />}
       </Route>
@@ -187,21 +169,21 @@ function Router() {
         {() => <ProtectedRoute component={BpoPlans} superAdminOnly />}
       </Route>
       <Route path="/bpo/users">
-        {() => <ProtectedRoute component={BpoUsers} superAdminOnly />}
+        {() => <ProtectedRoute component={BpoUsers} adminOnly />}
       </Route>
 
       {/* BPO Admin routes (SaaS administration) */}
       <Route path="/bpo/admin">
-        {() => <ProtectedRoute component={AdminDashboard} />}
+        {() => <ProtectedRoute component={AdminDashboard} superAdminOnly />}
       </Route>
       <Route path="/bpo/admin/assinantes">
-        {() => <ProtectedRoute component={Assinantes} />}
+        {() => <ProtectedRoute component={Assinantes} superAdminOnly />}
       </Route>
       <Route path="/bpo/admin/plans">
-        {() => <ProtectedRoute component={SaasPlans} />}
+        {() => <ProtectedRoute component={SaasPlans} superAdminOnly />}
       </Route>
       <Route path="/bpo/admin/payments">
-        {() => <ProtectedRoute component={AdminPayments} />}
+        {() => <ProtectedRoute component={AdminPayments} superAdminOnly />}
       </Route>
 
       <Route path="/404" component={NotFound} />

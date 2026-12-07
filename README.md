@@ -368,6 +368,16 @@ npm run dev
 
 ---
 
+## Perfis de acesso
+
+- **Super-admin** administra a plataforma, os assinantes, os pagamentos e todos os espaços.
+- **Admin** gerencia os clientes sob sua responsabilidade e libera ou revoga o acesso de usuários desses clientes no menu **Usuários**.
+- **Usuário** pode consultar o cliente vinculado, conciliações, fluxo de caixa e relatórios. Os acessos legados continuam limitados aos clientes já vinculados ao usuário como responsável.
+
+Aplique as migrações antes de subir a API. Se ainda não houver um super-admin ativo, cadastre a conta do proprietário, confirme que ele controla a conta e execute `npm run access:bootstrap -- email-do-proprietario` no diretório `backend`, com acesso autorizado ao banco. O cadastro público gera uma solicitação pendente. No menu **Usuários**, o super-admin pode aprovar a solicitação e definir o perfil. O admin também pode criar diretamente uma conta vinculada a um cliente do seu espaço.
+
+Clientes existentes seguem o campo `responsibleId`. Se o responsável estiver vazio ou pertencer a outra conta, o super-admin pode atribuir o responsável na tela **Clientes** para incluir o cliente no espaço do admin correspondente.
+
 ## Docker
 
 O backend possui Dockerfile multi-stage (Alpine) e `docker-compose.yml` com configuração de proxy reverso Traefik, facilitando o deploy em produção.
