@@ -32,7 +32,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 interface SaasPlan {
   id: string;
   name: string;
-  price: number;
+  price: number | string;
+  code: string | null;
   maxClients: number;
   description: string | null;
   features: string[];
@@ -56,13 +57,45 @@ export default function SaasPlans() {
   const [selectedPlan, setSelectedPlan] = useState<SaasPlan | null>(null);
   const [form, setForm] = useState(defaultForm);
 
-  const { data: plans = [], isLoading } = useQuery<SaasPlan[]>({
+  const { data: plans = [], isLoading, isError, refetch } = useQuery<SaasPlan[]>({
     queryKey: ["saas-admin-plans"],
     queryFn: async () => {
       const res = await api.get("/saas/admin/plans?includeInactive=true");
       return res.data;
     },
   });
+
+  function refreshPlans() {
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["saas-admin-plans"] }),
+      queryClient.invalidateQueries({ queryKey: ["saas-plans"] }),
+    ]);
+  }
+
+  function readForm() {
+    const name = form.name.trim();
+    const priceText = form.price.trim().replace(/^R\$\s*/, "");
+    const validPrice = /^(?:\d+(?:[,.]\d{1,2})?|\d{1,3}(?:\.\d{3})+,\d{1,2})$/.test(priceText);
+    const price = Number(priceText.includes(",") ? priceText.replace(/\./g, "").replace(",", ".") : priceText);
+    const maxClients = Number(form.maxClients);
+
+    if (!name || !validPrice || price <= 0 || price > 99999999.99) {
+      toast.error("Informe um nome e um preço mensal válido.");
+      return;
+    }
+    if (!form.maxClients.trim() || !Number.isInteger(maxClients) || maxClients < 0 || maxClients > 2147483647) {
+      toast.error("Informe um limite inteiro de clientes ou 0 para ilimitado.");
+      return;
+    }
+
+    return {
+      name,
+      price,
+      maxClients,
+      description: form.description.trim(),
+      features: form.features.split("\n").map(feature => feature.trim()).filter(Boolean),
+    };
+  }
 
   const createMutation = useMutation({
     mutationFn: async (data: {
@@ -76,13 +109,10 @@ export default function SaasPlans() {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["saas-admin-plans"] });
+      void refreshPlans();
       toast.success("Plano criado com sucesso!");
       setIsCreateOpen(false);
       resetForm();
-    },
-    onError: () => {
-      toast.error("Erro ao criar plano");
     },
   });
 
@@ -98,13 +128,10 @@ export default function SaasPlans() {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["saas-admin-plans"] });
+      void refreshPlans();
       toast.success("Plano atualizado com sucesso!");
       setIsEditOpen(false);
       resetForm();
-    },
-    onError: () => {
-      toast.error("Erro ao atualizar plano");
     },
   });
 
@@ -113,13 +140,10 @@ export default function SaasPlans() {
       await api.delete(`/saas/admin/plans/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["saas-admin-plans"] });
+      void refreshPlans();
       toast.success("Plano desativado com sucesso!");
       setIsDeleteOpen(false);
       setSelectedPlan(null);
-    },
-    onError: () => {
-      toast.error("Erro ao desativar plano");
     },
   });
 
@@ -138,27 +162,13 @@ export default function SaasPlans() {
   };
 
   const handleCreate = () => {
-    createMutation.mutate({
-      name: form.name,
-      price: Number(form.price.replace(",", ".")),
-      maxClients: Number(form.maxClients),
-      description: form.description || undefined,
-      features: form.features.split("\n").filter(Boolean),
-    });
+    const data = readForm();
+    if (data) createMutation.mutate(data);
   };
 
   const handleUpdate = () => {
-    if (!selectedPlan) return;
-    updateMutation.mutate({
-      id: selectedPlan.id,
-      data: {
-        name: form.name,
-        price: Number(form.price.replace(",", ".")),
-        maxClients: Number(form.maxClients),
-        description: form.description || undefined,
-        features: form.features.split("\n").filter(Boolean),
-      },
-    });
+    const data = readForm();
+    if (selectedPlan && data) updateMutation.mutate({ id: selectedPlan.id, data });
   };
 
   const handleDelete = () => {
@@ -166,8 +176,8 @@ export default function SaasPlans() {
     deleteMutation.mutate(selectedPlan.id);
   };
 
-  const formatPrice = (value: number) =>
-    value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const formatPrice = (value: string | number) =>
+    Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   if (isLoading) {
     return (
@@ -200,6 +210,9 @@ export default function SaasPlans() {
           </Button>
         </div>
 
+        {isError && (
+          <p role="alert">Não foi possível carregar os planos. <Button variant="link" onClick={() => void refetch()}>Tentar novamente</Button></p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {plans.map((plan) => (
             <Card key={plan.id} className="luxury-card bg-ivory border-gold/20 hover:shadow-lg transition-shadow">
@@ -251,24 +264,34 @@ export default function SaasPlans() {
                     <Edit className="w-4 h-4 mr-2" />
                     Editar
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="border-red-300 text-red-600 hover:bg-red-50"
-                    onClick={() => {
-                      setSelectedPlan(plan);
-                      setIsDeleteOpen(true);
-                    }}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                  {plan.active ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-red-300 text-red-600 hover:bg-red-50"
+                      aria-label={`Desativar ${plan.name}`}
+                      title={plan.code === "basic" ? "O Basic é usado no teste grátis" : undefined}
+                      disabled={plan.code === "basic"}
+                      onClick={() => {
+                        setSelectedPlan(plan);
+                        setIsDeleteOpen(true);
+                      }}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  ) : (
+                    <Button variant="outline" size="sm" disabled={updateMutation.isPending}
+                      onClick={() => updateMutation.mutate({ id: plan.id, data: { active: true } })}>
+                      Reativar
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        {plans.length === 0 && (
+        {!isError && plans.length === 0 && (
           <Card className="shadow-elegant">
             <CardContent className="py-12 text-center">
               <p className="text-charcoal-light">
