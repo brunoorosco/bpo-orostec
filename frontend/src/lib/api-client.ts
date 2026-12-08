@@ -28,13 +28,17 @@ api.interceptors.request.use(
 // Interceptor para tratar erros
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<{ message: string }>) => {
+  (error: AxiosError<{ message: string; code?: string }>) => {
     const isLoginRequest = error.config?.url?.includes('/auth/login');
     const isGoogleLoginRequest = error.config?.url?.includes('/auth/google');
     const isMeRequest = error.config?.url?.includes('/auth/me');
     const isAuthRequest = isLoginRequest || isGoogleLoginRequest || isMeRequest;
     
-    if (error.response?.status === 401 && !isAuthRequest) {
+    if (error.response?.status === 402 && error.response.data?.code === 'SUBSCRIPTION_REQUIRED') {
+      if (window.location.pathname !== '/dashboard/subscription') {
+        window.location.assign('/dashboard/subscription');
+      }
+    } else if (error.response?.status === 401 && !isAuthRequest) {
       // Sessão expirada (mas não é erro de login ou verificação de usuário)
       console.log('[api-client] 401 detectado, limpando autenticação');
       localStorage.removeItem('hw-token');
@@ -81,6 +85,20 @@ export interface AuthResponse {
   token: string;
 }
 
+export interface SaasPlan {
+  id: string;
+  code: string | null;
+  name: string;
+  price: string | number;
+  maxClients: number;
+  description: string | null;
+  features: string[];
+}
+
+export async function listSaasPlans() {
+  return (await api.get<SaasPlan[]>('/saas/plans')).data;
+}
+
 export interface GoogleLoginDTO {
   credential: string;
 }
@@ -101,7 +119,9 @@ export const authAPI = {
   },
 
   register: async (data: RegisterDTO) => {
-    const response = await api.post<{ message: string }>('/auth/register', data);
+    const response = await api.post<AuthResponse>('/auth/register', data);
+    localStorage.setItem('hw-token', response.data.token);
+    localStorage.setItem('hw-user', JSON.stringify(response.data.user));
     return response.data;
   },
 

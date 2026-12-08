@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Request, Response } from 'express';
 import { prisma } from '../../database/prisma/PrismaClient';
 
@@ -24,7 +25,7 @@ export class PlanController {
   // Buscar plano por ID
   async show(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = z.string().parse(req.params.id);
 
       const plan = await prisma.plan.findUnique({
         where: { id },
@@ -75,7 +76,7 @@ export class PlanController {
   // Atualizar plano
   async update(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = z.string().parse(req.params.id);
       const { name, price, description, features, active } = req.body;
 
       const plan = await prisma.plan.update({
@@ -102,7 +103,7 @@ export class PlanController {
   // Deletar plano
   async delete(req: Request, res: Response) {
     try {
-      const { id } = req.params;
+      const id = z.string().parse(req.params.id);
 
       await prisma.plan.delete({
         where: { id },

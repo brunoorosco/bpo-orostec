@@ -40,6 +40,20 @@ function handleDuplicateClient(error: unknown): never {
   throw error;
 }
 
+async function enforceClientLimit(tx: Prisma.TransactionClient, ownerId: string) {
+  await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${ownerId} FOR UPDATE`;
+  const subscription = await tx.saasSubscription.findUnique({
+    where: { userId: ownerId },
+    include: { plan: { select: { maxClients: true } } },
+  });
+  if (!subscription) return;
+
+  const maxClients = subscription.plan.maxClients;
+  if (maxClients > 0 && await tx.client.count({ where: { responsibleId: ownerId } }) >= maxClients) {
+    throw new AppError(`Este plano permite até ${maxClients} clientes. Escolha um plano com limite maior.`, 409);
+  }
+}
+
 export class ClientController {
   async list(req: Request, res: Response) {
     const { search, status } = req.query;
@@ -113,21 +127,13 @@ export class ClientController {
   async create(req: Request, res: Response) {
     const { responsibleId, ...data } = createClientSchema.parse(req.body);
 
-    const client = await prisma.client.create({
-      data: {
-        ...data,
-        status: 'active',
-        responsibleId: await resolveResponsible(req, responsibleId) ?? req.user!.id,
-      },
-      include: {
-        responsible: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
+    const ownerId = await resolveResponsible(req, responsibleId) ?? req.user!.id;
+    const client = await prisma.$transaction(async tx => {
+      await enforceClientLimit(tx, ownerId);
+      return tx.client.create({
+        data: { ...data, status: 'active', responsibleId: ownerId },
+        include: { responsible: { select: { id: true, name: true, email: true } } },
+      });
     }).catch(handleDuplicateClient);
 
     return res.status(201).json(client);
@@ -145,21 +151,16 @@ export class ClientController {
       throw new AppError('Cliente não encontrado', 404);
     }
 
-    const client = await prisma.client.update({
-      where,
-      data: {
-        ...data,
-        responsibleId: await resolveResponsible(req, responsibleId),
-      },
-      include: {
-        responsible: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
+    const ownerId = await resolveResponsible(req, responsibleId);
+    const client = await prisma.$transaction(async tx => {
+      if (ownerId && ownerId !== clientExists.responsibleId) {
+        await enforceClientLimit(tx, ownerId);
+      }
+      return tx.client.update({
+        where,
+        data: { ...data, responsibleId: ownerId },
+        include: { responsible: { select: { id: true, name: true, email: true } } },
+      });
     }).catch(handleDuplicateClient);
 
     return res.json(client);

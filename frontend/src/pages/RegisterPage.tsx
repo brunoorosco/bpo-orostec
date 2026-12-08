@@ -34,13 +34,13 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const response = await authAPI.register({
+      await authAPI.register({
         name: formData.name,
         email: formData.email,
         password: formData.password,
       });
-      toast.success(response.message);
-      setLocation("/login");
+      toast.success("Seu teste grátis de 7 dias começou.");
+      setLocation("/bpo/clients");
     } catch (error: any) {
       console.error("Erro no registro:", error);
 
@@ -94,10 +94,10 @@ export default function RegisterPage() {
             className="text-4xl font-bold text-charcoal mb-3"
             style={{ fontFamily: "'Playfair Display', serif" }}
           >
-            Começar Jornada
+            Comece seu teste grátis
           </h1>
           <p className="text-charcoal-light mb-8">
-            Crie sua conta premium e comece a investir com elegância
+            Use o plano Basic por 7 dias, com até 5 clientes e sem cobrança automática.
           </p>
 
           {/* Form */}
@@ -274,19 +274,18 @@ export default function RegisterPage() {
             className="text-5xl font-bold text-gold-light mb-6"
             style={{ fontFamily: "'Playfair Display', serif" }}
           >
-            Junte-se à Elite
+            Seu espaço BPO
           </h2>
 
           <p className="text-xl text-cream mb-8 leading-relaxed">
-            Faça parte de um ecossistema financeiro exclusivo, desenhado para maximizar seu patrimônio com segurança.
+            Cadastre clientes e acompanhe as movimentações financeiras de cada empresa.
           </p>
 
           <div className="space-y-4">
             {[
-              "Gestão de patrimônio personalizada",
-              "Acesso a fundos premium",
-              "Relatórios detalhados em tempo real",
-              "Suporte especializado 24/7",
+              "Conciliação bancária",
+              "Fluxo de caixa com atualização automática",
+              "Relatórios financeiros em PDF",
             ].map((feature, index) => (
               <motion.div
                 key={index}

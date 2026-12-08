@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { MercadoPagoConfig, PreApproval } from 'mercadopago';
 import { z } from 'zod';
+import { subscriptionRequired } from '../middlewares/subscriptionAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -11,6 +12,58 @@ const mpConfig = new MercadoPagoConfig({
 });
 
 const preApproval = new PreApproval(mpConfig);
+
+async function syncCheckout(id: string, remoteId: string) {
+  const remote = await preApproval.get({ id: remoteId });
+  if (remote.external_reference !== id || remote.id !== remoteId) return;
+
+  const subscription = await prisma.saasSubscription.findFirst({
+    where: { id, mercadopagoId: remoteId },
+    include: { checkoutPlan: true },
+  });
+  if (!subscription) return;
+
+  if (remote.status === 'cancelled') {
+    await prisma.saasSubscription.updateMany({
+      where: { id, mercadopagoId: remoteId },
+      data: {
+        checkoutPlanId: null, mercadopagoId: null,
+        ...(subscription.status === 'ACTIVE' ? { status: 'CANCELED' } : {}),
+      },
+    });
+    return;
+  }
+  if (remote.status !== 'authorized') return;
+
+  const nextPayment = remote.next_payment_date ? new Date(remote.next_payment_date) : null;
+  if (subscription.checkoutPlan) {
+    const now = new Date();
+    await prisma.$transaction(async tx => {
+      const result = await tx.saasSubscription.updateMany({
+        where: { id, mercadopagoId: remoteId, checkoutPlanId: subscription.checkoutPlanId },
+        data: {
+          checkoutPlanId: null, planId: subscription.checkoutPlan!.id, status: 'ACTIVE',
+          currentPeriodStart: now,
+          currentPeriodEnd: nextPayment && nextPayment > now
+            ? nextPayment : new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+        },
+      });
+      if (result.count) {
+        await tx.payment.create({
+          data: {
+            subscriptionId: id, amount: subscription.checkoutPlan!.price,
+            dueDate: nextPayment ?? now, status: 'PENDING', mercadopagoId: remoteId,
+          },
+        });
+      }
+    });
+  } else if (subscription.status === 'ACTIVE' && nextPayment && nextPayment > subscription.currentPeriodEnd) {
+    await prisma.saasSubscription.updateMany({
+      where: { id, mercadopagoId: remoteId, status: 'ACTIVE', currentPeriodEnd: { lt: nextPayment } },
+      data: { currentPeriodEnd: nextPayment },
+    });
+  }
+}
 
 export class SaasController {
   async listPlans(req: Request, res: Response) {
@@ -23,109 +76,98 @@ export class SaasController {
   }
 
   async mySubscription(req: Request, res: Response) {
-    const subscription = await prisma.saasSubscription.findUnique({
-      where: { userId: req.user!.id },
-      include: {
-        plan: true,
-        payments: {
-          orderBy: { dueDate: 'desc' },
-          take: 12,
-        },
-      },
+    const user = req.user!;
+    const findSubscription = () => prisma.saasSubscription.findUnique({
+      where: { userId: user.id },
+      include: { plan: true, payments: { orderBy: { dueDate: 'desc' }, take: 12 } },
     });
 
-    if (!subscription) {
-      return res.json(null);
+    let subscription = await findSubscription();
+    if (subscription?.mercadopagoId && (subscription.checkoutPlanId || subscriptionRequired(user))) {
+      try {
+        await syncCheckout(subscription.id, subscription.mercadopagoId);
+        subscription = await findSubscription();
+      } catch {
+        // A indisponibilidade do provedor não esconde o estado local da assinatura.
+      }
     }
 
-    return res.json(subscription);
+    return res.json(subscription && {
+      ...subscription,
+      requiresSubscription: subscriptionRequired({ ...user, subscription: { ...subscription, plan: subscription.plan } }),
+    });
   }
 
   async subscribe(req: Request, res: Response) {
-    const { planId } = z
-      .object({ planId: z.string() })
-      .parse(req.body);
-
-    const plan = await prisma.saasPlan.findUnique({
-      where: { id: planId },
-    });
-
-    if (!plan || !plan.active) {
-      throw new AppError('Plano não encontrado ou inativo', 404);
+    const { planId } = z.object({ planId: z.string().min(1) }).parse(req.body);
+    const user = req.user!;
+    if (!process.env.MERCADO_PAGO_ACCESS_TOKEN) {
+      throw new AppError('Contratação temporariamente indisponível', 503);
     }
 
-    const existing = await prisma.saasSubscription.findUnique({
-      where: { userId: req.user!.id },
-    });
+    const checkout = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${user.id} FOR UPDATE`;
+      const plan = await tx.saasPlan.findFirst({ where: { id: planId, active: true } });
+      if (!plan) throw new AppError('Plano não encontrado ou inativo', 404);
+      if (plan.maxClients > 0 && await tx.client.count({ where: { responsibleId: user.id } }) > plan.maxClients) {
+        throw new AppError('Escolha um plano que comporte os clientes já cadastrados no seu espaço', 409);
+      }
 
-    if (existing?.status === 'ACTIVE') {
-      throw new AppError('Você já possui uma assinatura ativa', 400);
-    }
+      const existing = await tx.saasSubscription.findUnique({ where: { userId: user.id } });
+      if (existing?.status === 'ACTIVE' && existing.currentPeriodEnd > new Date()) {
+        throw new AppError('Você já possui uma assinatura ativa', 409);
+      }
+      if (existing?.status === 'ACTIVE' && existing.mercadopagoId && !existing.checkoutPlanId) {
+        const remote = await preApproval.get({ id: existing.mercadopagoId });
+        if (remote.status === 'authorized') {
+          return { confirmed: true, id: existing.id, remoteId: existing.mercadopagoId };
+        }
+      }
+      if (existing?.checkoutPlanId && existing.mercadopagoId) {
+        const pending = await preApproval.get({ id: existing.mercadopagoId });
+        if (pending.status === 'authorized') return { confirmed: true, id: existing.id, remoteId: existing.mercadopagoId };
+        if (pending.status === 'pending') {
+          if (existing.checkoutPlanId === planId && pending.init_point) {
+            return { url: pending.init_point };
+          }
+          await preApproval.update({ id: existing.mercadopagoId, body: { status: 'cancelled' } });
+        }
+      }
 
-    const user = await prisma.user.findUnique({
-      where: { id: req.user!.id },
-    });
-
-    if (!user) {
-      throw new AppError('Usuário não encontrado', 404);
-    }
-
-    // Create subscription record in DB (status PENDING until MP confirms)
-    const subscription = await prisma.saasSubscription.create({
-      data: {
-        userId: req.user!.id,
-        planId: plan.id,
-        status: 'TRIALING',
-        trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days trial
-        currentPeriodStart: new Date(),
-        currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
-    });
-
-    // Create Mercado Pago PreApproval (subscription)
-    const mpSubscription = await preApproval.create({
-      body: {
-        preapproval_plan_id: plan.mercadopagoPlanId || undefined,
-        reason: `Bdo Capital - ${plan.name}`,
-        external_reference: subscription.id,
-        payer_email: user.email,
-        auto_recurring: {
-          frequency: 1,
-          frequency_type: 'months',
-          transaction_amount: Number(plan.price),
-          currency_id: 'BRL',
+      const subscription = existing ?? await tx.saasSubscription.create({
+        data: { userId: user.id, planId, status: 'EXPIRED', currentPeriodEnd: new Date() },
+      });
+      const remote = await preApproval.create({
+        body: {
+          reason: `Orostec Capital - ${plan.name}`,
+          external_reference: subscription.id,
+          payer_email: user.email,
+          auto_recurring: {
+            frequency: 1, frequency_type: 'months',
+            transaction_amount: Number(plan.price), currency_id: 'BRL',
+          },
+          back_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/dashboard/subscription`,
+          status: 'pending',
         },
-        back_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/dashboard/subscription`,
-        status: 'authorized',
-      },
-    });
+      });
+      if (!remote.id || !remote.init_point) throw new AppError('Checkout indisponível no momento', 502);
 
-    // Update subscription with Mercado Pago ID
-    await prisma.saasSubscription.update({
-      where: { id: subscription.id },
-      data: {
-        mercadopagoId: mpSubscription.id,
-        status: 'ACTIVE',
-      },
-    });
+      await tx.saasSubscription.update({
+        where: { id: subscription.id },
+        data: { checkoutPlanId: planId, mercadopagoId: remote.id },
+      });
+      return { url: remote.init_point };
+    }, { timeout: 20000 });
 
-    // Create initial payment record
-    await prisma.payment.create({
-      data: {
-        subscriptionId: subscription.id,
-        amount: plan.price,
-        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        status: 'PENDING',
-        mercadopagoId: mpSubscription.id,
-      },
-    });
-
-    // Return subscription with Mercado Pago checkout link
-    return res.status(201).json({
-      subscription,
-      mercadopagoUrl: mpSubscription.init_point,
-      mercadopagoSandboxUrl: mpSubscription.sandbox_init_point,
-    });
+    if (checkout.confirmed && checkout.id && checkout.remoteId) {
+      await syncCheckout(checkout.id, checkout.remoteId);
+      const current = await prisma.saasSubscription.findUnique({ where: { userId: user.id } });
+      if (!current || current.status !== 'ACTIVE' || current.currentPeriodEnd <= new Date()) {
+        throw new AppError('Sua assinatura precisa ser regularizada no Mercado Pago', 409);
+      }
+      return res.json({ confirmed: true });
+    }
+    return res.status(201).json({ mercadopagoUrl: checkout.url });
   }
 
   async cancelSubscription(req: Request, res: Response) {
@@ -162,6 +204,15 @@ export class SaasController {
 
   async webhook(req: Request, res: Response) {
     const { action, data } = req.body;
+
+    if (req.body.type === 'subscription_preapproval') {
+      const remoteId = typeof data?.id === 'string' ? data.id : '';
+      const subscription = remoteId && await prisma.saasSubscription.findFirst({
+        where: { mercadopagoId: remoteId }, select: { id: true },
+      });
+      if (subscription) await syncCheckout(subscription.id, remoteId);
+      return res.sendStatus(200);
+    }
 
     if (action === 'payment.created' || action === 'payment.updated') {
       const paymentId = data?.id;
@@ -248,7 +299,7 @@ export class SaasController {
     const schema = z.object({
       name: z.string().min(1),
       price: z.number().positive(),
-      maxClients: z.number().int().positive().default(5),
+      maxClients: z.number().int().nonnegative().default(5),
       description: z.string().optional(),
       features: z.array(z.string()).default([]),
       mercadopagoPlanId: z.string().optional(),
@@ -267,12 +318,12 @@ export class SaasController {
   }
 
   async adminUpdatePlan(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
     const schema = z.object({
       name: z.string().min(1).optional(),
       price: z.number().positive().optional(),
-      maxClients: z.number().int().positive().optional(),
+      maxClients: z.number().int().nonnegative().optional(),
       description: z.string().optional(),
       features: z.array(z.string()).optional(),
       active: z.boolean().optional(),
@@ -298,7 +349,7 @@ export class SaasController {
   }
 
   async adminDeletePlan(req: Request, res: Response) {
-    const { id } = req.params;
+    const id = z.string().parse(req.params.id);
 
     const existing = await prisma.saasPlan.findUnique({
       where: { id },
@@ -419,7 +470,7 @@ export class SaasController {
   }
 
   async adminUserPayments(req: Request, res: Response) {
-    const { userId } = req.params;
+    const userId = z.string().parse(req.params.userId);
 
     const user = await prisma.user.findUnique({
       where: { id: userId },

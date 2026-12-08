@@ -1,4 +1,5 @@
 export interface User {
+  selfRegistered?: boolean;
   name: string;
   email: string;
   role: "client" | "admin" | "ADMIN" | "USER" | "SUPER_ADMIN" | "super_admin"; // Aceita tanto frontend quanto backend roles
