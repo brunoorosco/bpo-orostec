@@ -275,7 +275,7 @@ function LoginForm() {
                     d="M272 107.6c39.9 0 75.8 13.8 104.1 40.9l78.1-78.1C406.9 24.3 345.4 0 272 0 170.2 0 76.8 62.8 31.7 151.9l88.7 70.1C141.8 155.1 201.5 107.6 272 107.6z"
                   />
                 </svg>
-                Entrar com Google
+                Continuar com Google
               </>
             )}
           </button>

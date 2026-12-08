@@ -20,7 +20,14 @@ export interface UpdateUserDTO {
   role?: User['role'];
 }
 
+export class TrialPlanUnavailableError extends Error {
+  constructor() {
+    super('Cadastro temporariamente indisponível');
+  }
+}
+
 export interface IUserRepository {
+  createTrialAccount(data: Pick<CreateUserDTO, 'name' | 'email' | 'password' | 'googleId' | 'picture'>): Promise<User>;
   create(data: CreateUserDTO): Promise<User>;
   findByEmail(email: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
