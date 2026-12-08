@@ -2,59 +2,19 @@ import { Link } from "wouter";
 import { Check, Crown, Star, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { useSimpleAuth } from "@/hooks/useSimpleAuth";
-import type { Plan } from "@/types";
-
-const plans: Plan[] = [
-  {
-    name: "ESSENCIAL",
-    price: "500",
-    period: "/mês",
-    description: "Ideal para começar com organização",
-    icon: <Star className="w-6 h-6" />,
-    features: [
-      "Conciliação bancária",
-      "Contas a pagar e a receber",
-      "Fluxo de caixa",
-      "Relatório financeiro mensal",
-    ],
-    highlighted: false,
-    badge: null,
-  },
-  {
-    name: "GESTÃO COMPLETA",
-    price: "1.000",
-    period: "/mês",
-    description: "Controle total do seu negócio",
-    icon: <Crown className="w-6 h-6" />,
-    features: [
-      "Tudo do Plano Essencial",
-      "Relatórios gerenciais",
-      "DRE simplificada",
-      "Suporte estratégico para decisões financeiras",
-    ],
-    highlighted: true,
-    badge: "MAIS POPULAR",
-  },
-  {
-    name: "PREMIUM",
-    price: "2.000",
-    period: "/mês",
-    description: "Gestão estratégica completa",
-    icon: <Sparkles className="w-6 h-6" />,
-    features: [
-      "Tudo do Plano Gestão Completa",
-      "Consultoria financeira",
-      "Planejamento financeiro",
-      "Reuniões mensais de alinhamento",
-      "Análise de indicadores financeiros",
-      "Suporte prioritário",
-    ],
-    highlighted: false,
-    badge: "COMPLETO",
-  },
-];
+import { useQuery } from "@tanstack/react-query";
+import { listSaasPlans } from "@/lib/api-client";
 
 export default function PricingPage() {
+  const catalog = useQuery({ queryKey: ["saas-plans"], queryFn: listSaasPlans });
+  const plans = (catalog.data ?? []).map(plan => ({
+    ...plan,
+    period: "/mês",
+    price: Number(plan.price).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    icon: plan.code === "enterprise" ? <Crown /> : plan.code === "premium" ? <Sparkles /> : <Star />,
+    highlighted: plan.code === "premium",
+    features: [plan.maxClients === 0 ? "Clientes ilimitados" : `Até ${plan.maxClients} clientes`, ...plan.features],
+  }));
   const { isAuthenticated } = useSimpleAuth();
 
   return (
@@ -126,6 +86,8 @@ export default function PricingPage() {
       <section className="py-12 md:py-20 -mt-8 md:-mt-12">
         <div className="container mx-auto px-4 md:px-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 max-w-7xl mx-auto mb-8 md:mb-12">
+            {catalog.isPending && <p role="status">Carregando planos…</p>}
+            {catalog.isError && <p role="alert">Não foi possível carregar os planos.</p>}
             {plans.map((plan, index) => (
               <motion.div
                 key={index}
@@ -141,13 +103,6 @@ export default function PricingPage() {
                   }
                 `}
               >
-                {/* Badge */}
-                {plan.badge && (
-                  <div className="absolute top-0 right-0 bg-gold text-charcoal px-4 py-1 text-xs font-bold tracking-wider">
-                    {plan.badge}
-                  </div>
-                )}
-
                 <div className="p-8">
                   {/* Icon */}
                   <div
@@ -176,13 +131,6 @@ export default function PricingPage() {
 
                   {/* Price */}
                   <div className="mb-8">
-                    {plan?.originalPrice && (
-                      <div
-                        className={`text-lg line-through mb-1 ${plan.highlighted ? "text-cream/60" : "text-charcoal/60"}`}
-                      >
-                        R$ {plan?.originalPrice}
-                      </div>
-                    )}
                     <div className="flex items-baseline gap-1">
                       <span
                         className={`text-lg ${plan.highlighted ? "text-gold" : "text-emerald"}`}
@@ -222,7 +170,7 @@ export default function PricingPage() {
                   {/* CTA Button */}
                   <Link
                     href={
-                      isAuthenticated ? "/dashboard/subscription" : "/login"
+                      isAuthenticated ? "/dashboard/subscription" : "/register"
                     }
                   >
                     <button
@@ -415,7 +363,7 @@ export default function PricingPage() {
             >
               FALAR NO WHATSAPP
             </a>
-            <Link href={isAuthenticated ? "/dashboard/subscription" : "/login"}>
+            <Link href={isAuthenticated ? "/dashboard/subscription" : "/register"}>
               <button className="w-full sm:w-auto px-6 md:px-12 py-4 md:py-5 border-2 border-gold text-gold hover:bg-gold hover:text-emerald-dark rounded-sm text-base md:text-xl font-bold tracking-wider transition-all duration-300">
                 {isAuthenticated ? "ACESSAR PAINEL" : "ÁREA DO CLIENTE"}
               </button>

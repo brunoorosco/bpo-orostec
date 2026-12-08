@@ -53,10 +53,12 @@ function ProtectedRoute({
   component: Component,
   adminOnly = false,
   superAdminOnly = false,
+  allowExpiredSubscription = false,
 }: {
   component: React.ComponentType;
   adminOnly?: boolean;
   superAdminOnly?: boolean;
+  allowExpiredSubscription?: boolean;
 }) {
   const token = localStorage.getItem("hw-token");
   const session = useQuery({
@@ -70,6 +72,7 @@ function ProtectedRoute({
     staleTime: 0,
     retry: false,
     refetchOnWindowFocus: true,
+    refetchInterval: query => query.state.data?.selfRegistered ? 30000 : false,
   });
 
   if (!token) return <Redirect to="/login" />;
@@ -88,6 +91,10 @@ function ProtectedRoute({
   }
   if (!session.data) {
     return <p className="min-h-screen grid place-items-center">Verificando acesso…</p>;
+  }
+
+  if (session.data.requiresSubscription && !allowExpiredSubscription) {
+    return <Redirect to="/dashboard/subscription" />;
   }
 
   const role = session.data.role;
@@ -126,7 +133,7 @@ function Router() {
         {() => <ProtectedRoute component={Dashboard} />}
       </Route>
       <Route path="/dashboard/subscription">
-        {() => <ProtectedRoute component={SubscriptionPage} />}
+        {() => <ProtectedRoute component={SubscriptionPage} allowExpiredSubscription />}
       </Route>
       <Route path="/documents">
         {() => <ProtectedRoute component={Documents} />}

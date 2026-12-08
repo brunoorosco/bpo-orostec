@@ -1,3 +1,4 @@
+import { subscriptionMiddleware } from '../middlewares/subscriptionAccess';
 import { Router } from 'express';
 import { UserController } from '../controllers/UserController';
 import { authMiddleware, adminMiddleware } from '../middlewares/authMiddleware';
@@ -5,7 +6,7 @@ import { authMiddleware, adminMiddleware } from '../middlewares/authMiddleware';
 const userRouter = Router();
 const userController = new UserController();
 
-userRouter.use(authMiddleware, adminMiddleware);
+userRouter.use(authMiddleware, subscriptionMiddleware, adminMiddleware);
 userRouter.get('/', userController.list);
 userRouter.get('/:id', userController.show);
 userRouter.post('/', userController.create);

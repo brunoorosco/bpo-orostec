@@ -225,7 +225,7 @@ export default function SaasPlans() {
                 )}
                 <div className="space-y-2 mb-4">
                   <p className="text-sm font-semibold text-charcoal">
-                    Máx. clientes: <span className="font-normal">{plan.maxClients}</span>
+                    Máx. clientes: <span className="font-normal">{plan.maxClients === 0 ? "Ilimitado" : plan.maxClients}</span>
                   </p>
                 </div>
                 {plan.features.length > 0 && (
@@ -300,8 +300,8 @@ export default function SaasPlans() {
                   <Input id="price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="99,90" className="bg-cream border-gold/20" />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="maxClients" className="text-charcoal font-semibold">Máx. Clientes</Label>
-                  <Input id="maxClients" type="number" value={form.maxClients} onChange={(e) => setForm({ ...form, maxClients: e.target.value })} className="bg-cream border-gold/20" />
+                  <Label htmlFor="maxClients" className="text-charcoal font-semibold">Máx. clientes (0 para ilimitado)</Label>
+                  <Input id="maxClients" type="number" min="0" value={form.maxClients} onChange={(e) => setForm({ ...form, maxClients: e.target.value })} className="bg-cream border-gold/20" />
                 </div>
               </div>
               <div className="grid gap-2">
@@ -346,8 +346,8 @@ export default function SaasPlans() {
                   <Input id="edit-price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="bg-cream border-gold/20" />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="edit-maxClients" className="text-charcoal font-semibold">Máx. Clientes</Label>
-                  <Input id="edit-maxClients" type="number" value={form.maxClients} onChange={(e) => setForm({ ...form, maxClients: e.target.value })} className="bg-cream border-gold/20" />
+                  <Label htmlFor="edit-maxClients" className="text-charcoal font-semibold">Máx. clientes (0 para ilimitado)</Label>
+                  <Input id="edit-maxClients" type="number" min="0" value={form.maxClients} onChange={(e) => setForm({ ...form, maxClients: e.target.value })} className="bg-cream border-gold/20" />
                 </div>
               </div>
               <div className="grid gap-2">

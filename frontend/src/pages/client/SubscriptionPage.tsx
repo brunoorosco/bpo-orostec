@@ -1,347 +1,105 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
-import DashboardSidebar from "@/components/DashboardSidebar";
-import { Check, Crown, Star, Sparkles, CreditCard, Calendar } from "lucide-react";
-import { motion } from "framer-motion";
-import { useSimpleAuth } from "@/hooks/useSimpleAuth";
+import { Link } from "wouter";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/hooks/useAuth";
+import { api, listSaasPlans, type SaasPlan } from "@/lib/api-client";
 
-const plans = [
-  {
-    name: "MENSAL",
-    price: "297",
-    period: "/mês",
-    icon: <Star className="w-6 h-6" />,
-    features: [
-      "Acesso à plataforma completa",
-      "Carteira de investimentos",
-      "Análises básicas de mercado",
-      "Suporte por email",
-      "Relatórios mensais",
-      "App mobile completo"
-    ]
-  },
-  {
-    name: "SEMESTRAL",
-    price: "1.497",
-    period: "/6 meses",
-    originalPrice: "1.782",
-    savings: "Economia de R$ 285",
-    icon: <Crown className="w-6 h-6" />,
-    features: [
-      "Tudo do plano Mensal",
-      "Análises avançadas de mercado",
-      "Consultoria mensal personalizada",
-      "Alertas de oportunidades",
-      "Suporte prioritário",
-      "Acesso a webinars exclusivos"
-    ],
-    popular: true
-  },
-  {
-    name: "ANUAL",
-    price: "2.697",
-    period: "/ano",
-    originalPrice: "3.564",
-    savings: "Economia de R$ 867",
-    icon: <Sparkles className="w-6 h-6" />,
-    features: [
-      "Tudo do plano Semestral",
-      "Análises premium em tempo real",
-      "Consultoria semanal dedicada",
-      "Acesso a fundos exclusivos",
-      "Suporte 24/7 VIP",
-      "Relatórios personalizados",
-      "Eventos presenciais VIP"
-    ]
-  }
-];
+interface Subscription {
+  plan: SaasPlan;
+  status: string;
+  trialEndsAt: string | null;
+  requiresSubscription: boolean;
+}
 
-// Mock data - plano atual do usuário
-const currentSubscription = {
-  plan: "SEMESTRAL",
-  status: "active",
-  startDate: "2026-01-10",
-  endDate: "2026-07-10",
-  nextBilling: "2026-07-10",
-  amount: "1.497"
-};
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function SubscriptionPage() {
-  const [, setLocation] = useLocation();
-  const { logout } = useSimpleAuth();
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const { user, logout } = useAuth();
+  const queryClient = useQueryClient();
+  const [checkingOut, setCheckingOut] = useState<string | null>(null);
+  const catalog = useQuery({ queryKey: ["saas-plans"], queryFn: listSaasPlans });
+  const subscription = useQuery({
+    queryKey: ["saas-subscription", user?.email],
+    queryFn: async () => (await api.get<Subscription | null>("/saas/subscription")).data,
+    refetchOnWindowFocus: "always",
+  });
+  const current = subscription.data;
+  const inTrial = current?.status === "TRIALING" && !current.requiresSubscription;
+  const paid = current?.status === "ACTIVE" && !current.requiresSubscription;
+  const canSubscribe = user?.role === "ADMIN" && !paid && !subscription.isPending && !subscription.isError;
 
-  const handleLogout = () => {
-    logout();
-    setLocation("/");
-  };
+  async function choosePlan(planId: string) {
+    setCheckingOut(planId);
+    try {
+      const { data } = await api.post<{ mercadopagoUrl?: string; confirmed?: boolean }>("/saas/subscribe", { planId });
+      if (data.mercadopagoUrl) {
+        window.location.assign(data.mercadopagoUrl);
+      } else {
+        await Promise.all([
+          subscription.refetch(),
+          queryClient.invalidateQueries({ queryKey: ["session"] }),
+        ]);
+      }
+    } catch {
+      // O interceptor apresenta a mensagem da API.
+    } finally {
+      setCheckingOut(null);
+    }
+  }
 
   return (
-    <div className="flex min-h-screen bg-ivory">
-      <DashboardSidebar onLogout={handleLogout} />
-
-      <main className="flex-1 lg:ml-72 overflow-auto pt-16 lg:pt-0">
-        {/* Header */}
-        <header className="bg-cream border-b border-gold/20 p-4 md:p-6">
-          <h1 
-            className="text-2xl md:text-4xl font-bold text-charcoal mb-1"
-            style={{ fontFamily: "'Playfair Display', serif" }}
-          >
-            Minha Assinatura
-          </h1>
-          <p className="text-sm md:text-base text-charcoal-light">Gerencie seu plano e pagamentos</p>
+    <main className="min-h-screen bg-ivory px-4 py-10">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="font-serif text-4xl font-bold text-charcoal">Minha assinatura</h1>
+            <p className="mt-2 text-charcoal-light">{user?.email}</p>
+          </div>
+          <div className="flex gap-2">
+            {(inTrial || paid || (subscription.isSuccess && !user?.selfRegistered)) &&
+              <Button asChild variant="outline"><Link href="/bpo">Voltar ao BPO</Link></Button>}
+            <Button variant="outline" onClick={logout}>Sair</Button>
+          </div>
         </header>
 
-        <div className="p-4 md:p-6 space-y-6">
-          {/* Current Subscription */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="luxury-card bg-gradient-to-br from-emerald-dark to-emerald p-8 rounded-sm"
-          >
-            <div className="flex items-start justify-between mb-6">
-              <div>
-                <h2 
-                  className="text-3xl font-bold text-gold-light mb-2"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
-                >
-                  Plano {currentSubscription.plan}
-                </h2>
-                <p className="text-cream">Status: <span className="text-gold font-semibold">Ativo</span></p>
-              </div>
-              <div className="w-16 h-16 bg-gold/20 rounded-sm flex items-center justify-center">
-                <Crown className="w-8 h-8 text-gold" />
-              </div>
-            </div>
+        {subscription.isPending && <p role="status">Consultando sua assinatura…</p>}
+        {subscription.isError && <p role="alert">Não foi possível consultar sua assinatura.</p>}
+        {inTrial && current.trialEndsAt && (
+          <p className="rounded border border-gold/30 bg-cream p-4">
+            Seu teste grátis no Basic termina em {new Date(current.trialEndsAt).toLocaleString("pt-BR")}.
+          </p>
+        )}
+        {paid && <p className="rounded border border-gold/30 bg-cream p-4">Plano {current.plan.name} ativo.</p>}
+        {current?.requiresSubscription && (
+          <p className="rounded border border-gold/30 bg-cream p-4">Escolha um plano para voltar a usar o BPO.</p>
+        )}
 
-            <div className="grid md:grid-cols-3 gap-6">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <Calendar className="w-5 h-5 text-gold" />
-                  <p className="text-cream text-sm">Data de Início</p>
-                </div>
-                <p className="text-gold-light font-semibold">
-                  {new Date(currentSubscription.startDate).toLocaleDateString('pt-BR')}
-                </p>
-              </div>
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <Calendar className="w-5 h-5 text-gold" />
-                  <p className="text-cream text-sm">Próxima Cobrança</p>
-                </div>
-                <p className="text-gold-light font-semibold">
-                  {new Date(currentSubscription.nextBilling).toLocaleDateString('pt-BR')}
-                </p>
-              </div>
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <CreditCard className="w-5 h-5 text-gold" />
-                  <p className="text-cream text-sm">Valor</p>
-                </div>
-                <p className="text-gold-light font-semibold">
-                  R$ {currentSubscription.amount}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 pt-6 border-t border-gold/30 flex gap-4">
-              <button className="px-6 py-2.5 bg-gold text-emerald-dark rounded-sm font-semibold hover:bg-gold-light transition-colors">
-                Alterar Forma de Pagamento
-              </button>
-              <button className="px-6 py-2.5 border-2 border-gold/30 text-cream rounded-sm font-semibold hover:border-gold hover:text-gold transition-colors">
-                Cancelar Assinatura
-              </button>
-            </div>
-          </motion.div>
-
-          {/* Upgrade Options */}
-          <div>
-            <h2 
-              className="text-3xl font-bold text-charcoal mb-6"
-              style={{ fontFamily: "'Playfair Display', serif" }}
-            >
-              Alterar Plano
-            </h2>
-
-            <div className="grid md:grid-cols-3 gap-6">
-              {plans.map((plan, index) => {
-                const isCurrent = plan.name === currentSubscription.plan;
-                const isSelected = selectedPlan === plan.name;
-
-                return (
-                  <motion.div
-                    key={index}
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    className={`
-                      relative rounded-sm overflow-hidden cursor-pointer
-                      ${plan.popular 
-                        ? 'luxury-card bg-gradient-to-br from-emerald-dark to-emerald scale-105 shadow-2xl' 
-                        : 'luxury-card bg-ivory border border-gold/30'
-                      }
-                      ${isSelected ? 'ring-4 ring-gold' : ''}
-                      ${isCurrent ? 'opacity-50' : ''}
-                    `}
-                    onClick={() => !isCurrent && setSelectedPlan(plan.name)}
-                  >
-                    {/* Badge */}
-                    {plan.popular && (
-                      <div className="absolute top-0 right-0 bg-gold text-charcoal px-4 py-1 text-xs font-bold tracking-wider">
-                        MAIS POPULAR
-                      </div>
-                    )}
-
-                    {isCurrent && (
-                      <div className="absolute top-0 left-0 bg-green-600 text-white px-4 py-1 text-xs font-bold tracking-wider">
-                        PLANO ATUAL
-                      </div>
-                    )}
-
-                    <div className="p-6">
-                      {/* Icon */}
-                      <div className={`
-                        w-14 h-14 rounded-sm flex items-center justify-center mb-6
-                        ${plan.popular ? 'bg-gold text-emerald-dark' : 'bg-emerald text-gold'}
-                      `}>
-                        {plan.icon}
-                      </div>
-
-                      {/* Plan Name */}
-                      <h3 
-                        className={`text-2xl font-bold mb-2 ${plan.popular ? 'text-gold-light' : 'text-charcoal'}`}
-                        style={{ fontFamily: "'Playfair Display', serif" }}
-                      >
-                        {plan.name}
-                      </h3>
-
-                      {/* Price */}
-                      <div className="mb-6">
-                        {plan.originalPrice && (
-                          <div>
-                            <div className={`text-lg line-through mb-1 ${plan.popular ? 'text-cream/60' : 'text-charcoal/60'}`}>
-                              R$ {plan.originalPrice}
-                            </div>
-                            <div className={`text-sm font-semibold mb-2 ${plan.popular ? 'text-gold' : 'text-green-600'}`}>
-                              {plan.savings}
-                            </div>
-                          </div>
-                        )}
-                        <div className="flex items-baseline gap-1">
-                          <span className={`text-lg ${plan.popular ? 'text-gold' : 'text-emerald'}`}>R$</span>
-                          <span 
-                            className={`text-4xl font-bold ${plan.popular ? 'text-gold-light' : 'text-charcoal'}`}
-                            style={{ fontFamily: "'Playfair Display', serif" }}
-                          >
-                            {plan.price}
-                          </span>
-                          <span className={`text-lg ${plan.popular ? 'text-cream' : 'text-charcoal-light'}`}>
-                            {plan.period}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Features */}
-                      <ul className="space-y-3 mb-6">
-                        {plan.features.map((feature, featureIndex) => (
-                          <li key={featureIndex} className="flex items-start gap-3">
-                            <Check className={`w-5 h-5 mt-0.5 flex-shrink-0 ${plan.popular ? 'text-gold' : 'text-emerald'}`} />
-                            <span className={`text-sm ${plan.popular ? 'text-cream' : 'text-charcoal'}`}>
-                              {feature}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      {/* CTA Button */}
-                      {!isCurrent && (
-                        <button 
-                          className={`
-                            w-full py-3 rounded-sm font-bold tracking-wider transition-all duration-300
-                            ${plan.popular 
-                              ? 'bg-gold text-emerald-dark hover:bg-gold-light shadow-lg' 
-                              : 'glow-button'
-                            }
-                          `}
-                        >
-                          {isSelected ? 'SELECIONADO' : 'SELECIONAR PLANO'}
-                        </button>
-                      )}
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-
-            {selectedPlan && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-8 luxury-card bg-cream p-8 rounded-sm border border-gold/30"
-              >
-                <h3 
-                  className="text-2xl font-bold text-charcoal mb-4"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
-                >
-                  Confirmar Alteração de Plano
-                </h3>
-                <p className="text-charcoal-light mb-6">
-                  Você está prestes a alterar seu plano de <span className="font-semibold text-charcoal">{currentSubscription.plan}</span> para <span className="font-semibold text-emerald">{selectedPlan}</span>.
-                </p>
-                <div className="flex gap-4">
-                  <button className="glow-button px-8 py-3 rounded-sm font-bold tracking-wider">
-                    CONFIRMAR ALTERAÇÃO
-                  </button>
-                  <button 
-                    onClick={() => setSelectedPlan(null)}
-                    className="px-8 py-3 border-2 border-charcoal/20 text-charcoal rounded-sm font-semibold hover:border-charcoal transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </div>
-
-          {/* Payment History */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="luxury-card bg-ivory p-6 rounded-sm border border-gold/30"
-          >
-            <h2 
-              className="text-2xl font-bold text-charcoal mb-6"
-              style={{ fontFamily: "'Playfair Display', serif" }}
-            >
-              Histórico de Pagamentos
-            </h2>
-            <div className="space-y-3">
-              {[
-                { date: "2026-01-10", plan: "SEMESTRAL", amount: "1.497", status: "Pago" },
-                { date: "2025-07-10", plan: "SEMESTRAL", amount: "1.497", status: "Pago" },
-                { date: "2025-01-10", plan: "MENSAL", amount: "297", status: "Pago" }
-              ].map((payment, index) => (
-                <div 
-                  key={index}
-                  className="flex items-center justify-between p-4 bg-cream rounded-sm"
-                >
-                  <div>
-                    <p className="font-semibold text-charcoal">{payment.plan}</p>
-                    <p className="text-sm text-charcoal-light">{new Date(payment.date).toLocaleDateString('pt-BR')}</p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <p className="font-bold text-charcoal">R$ {payment.amount}</p>
-                    <span className="bg-green-100 text-green-700 text-xs px-3 py-1 rounded">
-                      {payment.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </motion.div>
+        {catalog.isPending && <p role="status">Carregando planos…</p>}
+        {catalog.isError && <p role="alert">Não foi possível carregar os planos.</p>}
+        <div className="grid gap-5 md:grid-cols-3">
+          {catalog.data?.map(plan => (
+            <Card key={plan.id} className="border-gold/20">
+              <CardHeader>
+                <CardTitle className="text-2xl">{plan.name}</CardTitle>
+                <p className="text-xl font-semibold">{currency.format(Number(plan.price))}<span className="text-sm font-normal"> / mês</span></p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="font-medium">{plan.maxClients === 0 ? "Clientes ilimitados" : `Até ${plan.maxClients} clientes`}</p>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-charcoal-light">
+                  {plan.features.map(feature => <li key={feature}>{feature}</li>)}
+                </ul>
+                {canSubscribe && (
+                  <Button className="w-full" disabled={checkingOut !== null} onClick={() => void choosePlan(plan.id)}>
+                    {checkingOut === plan.id ? "Preparando checkout…" : `Contratar ${plan.name}`}
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          ))}
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

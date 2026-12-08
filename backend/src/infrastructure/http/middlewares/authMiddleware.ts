@@ -11,6 +11,13 @@ declare global {
         email: string;
         role: 'SUPER_ADMIN' | 'ADMIN' | 'USER';
         clientId: string | null;
+        selfRegistered: boolean;
+        subscription: {
+          status: string;
+          trialEndsAt: Date | null;
+          currentPeriodEnd: Date;
+          plan: { maxClients: number };
+        } | null;
       };
     }
   }
@@ -35,7 +42,15 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, role: true, active: true, clientId: true },
+    select: {
+      id: true, email: true, role: true, active: true, clientId: true, selfRegistered: true,
+      subscription: {
+        select: {
+          status: true, trialEndsAt: true, currentPeriodEnd: true,
+          plan: { select: { maxClients: true } },
+        },
+      },
+    },
   });
 
   if (!user?.active) {

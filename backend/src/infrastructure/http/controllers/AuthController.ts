@@ -3,6 +3,7 @@ import { PrismaClient } from '../../../infrastructure/database/prisma/PrismaClie
 import bcrypt from 'bcryptjs'
 import jwt, { type SignOptions } from 'jsonwebtoken'
 import { z } from 'zod'
+import { subscriptionRequired } from '../middlewares/subscriptionAccess'
 import { AppError } from '../middlewares/errorHandler'
 import { container } from 'tsyringe'
 import { LoginGoogleUsecase } from '@domain/use-cases/auth/google'
@@ -76,19 +77,35 @@ export class AuthController {
       throw new AppError('Email já cadastrado', 400)
     }
 
-    const passwordHash = await bcrypt.hash(data.password, 10)
+    const basic = await prisma.saasPlan.findUnique({ where: { code: 'basic' } })
+    if (!basic?.active) throw new AppError('Cadastro temporariamente indisponível', 503)
 
-    await prisma.user.create({
+    const passwordHash = await bcrypt.hash(data.password, 10)
+    const now = new Date()
+    const trialEndsAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+    const user = await prisma.user.create({
       data: {
-        name: data.name,
-        email: data.email,
+        ...data,
         password: passwordHash,
-        role: 'USER',
-        active: false,
+        role: 'ADMIN',
+        selfRegistered: true,
+        subscription: {
+          create: {
+            planId: basic.id,
+            status: 'TRIALING',
+            trialEndsAt,
+            currentPeriodStart: now,
+            currentPeriodEnd: trialEndsAt,
+          },
+        },
       },
+      select: { id: true, name: true, email: true, role: true },
     })
 
-    return res.status(201).json({ message: 'Solicitação enviada. Aguarde a liberação do acesso.' })
+    const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET!, {
+      expiresIn: (process.env.JWT_EXPIRES_IN || '7d') as SignOptions['expiresIn'],
+    })
+    return res.status(201).json({ user, token })
   }
 
   async me(req: Request, res: Response) {
@@ -100,11 +117,12 @@ export class AuthController {
         email: true,
         role: true,
         active: true,
+        selfRegistered: true,
         createdAt: true,
       },
     })
 
-    return res.json(user)
+    return res.json({ ...user, requiresSubscription: subscriptionRequired(req.user!) })
   }
 
   async google(req: Request, res: Response) {

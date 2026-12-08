@@ -116,7 +116,11 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const isAdmin = user?.role === "ADMIN";
   const roleLabel = isSuperAdmin ? "Super-admin" : isAdmin ? "Administrador do espaço" : "Acesso de consulta";
-  const workspaceMenuItems = isAdmin ? [...bpoMenuItems, usersMenuItem] : bpoMenuItems;
+  const workspaceMenuItems = [
+    ...bpoMenuItems,
+    ...(isAdmin ? [usersMenuItem] : []),
+    ...(user?.selfRegistered ? [{ icon: CreditCard, label: "Minha assinatura", path: "/dashboard/subscription" }] : []),
+  ];
   const homePath = isSuperAdmin ? "/bpo/admin" : "/bpo/dashboard";
 
   function renderNavigation(collapsed = false, onNavigate?: () => void) {

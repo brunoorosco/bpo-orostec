@@ -1,3 +1,4 @@
+import { subscriptionMiddleware } from '../middlewares/subscriptionAccess';
 import { Router } from 'express';
 import { CashFlowController } from '../controllers/CashFlowController';
 import { authMiddleware, adminMiddleware } from '../middlewares/authMiddleware';
@@ -5,7 +6,7 @@ import { authMiddleware, adminMiddleware } from '../middlewares/authMiddleware';
 const cashflowRoutes = Router();
 const cashflowController = new CashFlowController();
 
-cashflowRoutes.use(authMiddleware);
+cashflowRoutes.use(authMiddleware, subscriptionMiddleware);
 
 cashflowRoutes.get('/', (req, res) => cashflowController.list(req, res));
 cashflowRoutes.get('/summary', (req, res) => cashflowController.summary(req, res));

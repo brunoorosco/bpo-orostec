@@ -116,7 +116,7 @@ hw-capital/
 │   │       └── storage/        # CloudflareR2Storage (S3)
 │   ├── prisma/
 │   │   ├── schema.prisma       # Schema completo (8 modelos)
-│   │   ├── seed.ts             # Dados de exemplo
+│   │   ├── seed.ts             # Catálogo de planos SaaS
 │   │   └── migrations/         # Migrations do banco
 │   ├── types/                  # Augmentação Express.Request
 │   ├── Dockerfile              # Build multi-stage Debian
@@ -306,7 +306,7 @@ cp .env.example .env    # Configurar variáveis de ambiente
 npm install
 npm run prisma:generate
 npm run prisma:migrate
-npm run prisma:seed      # Dados de exemplo
+npm run prisma:seed      # Catálogo de planos SaaS
 npm run dev
 ```
 
@@ -355,7 +355,7 @@ npm run dev
 | `npm run prisma:generate` | Gerar Prisma Client |
 | `npm run prisma:migrate` | Rodar migrations |
 | `npm run prisma:studio` | Abrir Prisma Studio |
-| `npm run prisma:seed` | Popular banco com dados de exemplo |
+| `npm run prisma:seed` | Criar ou atualizar o catálogo de planos SaaS |
 
 ### Frontend
 
@@ -374,9 +374,21 @@ npm run dev
 - **Admin** gerencia os clientes sob sua responsabilidade e libera ou revoga o acesso de usuários desses clientes no menu **Usuários**.
 - **Usuário** pode consultar o cliente vinculado, conciliações, fluxo de caixa e relatórios. Os acessos legados continuam limitados aos clientes já vinculados ao usuário como responsável.
 
-Aplique as migrações antes de subir a API. Se ainda não houver um super-admin ativo, cadastre a conta do proprietário, confirme que ele controla a conta e execute `npm run access:bootstrap -- email-do-proprietario` no diretório `backend`, com acesso autorizado ao banco. O cadastro público gera uma solicitação pendente. No menu **Usuários**, o super-admin pode aprovar a solicitação e definir o perfil. O admin também pode criar diretamente uma conta vinculada a um cliente do seu espaço.
+Aplique as migrações antes de subir a API. Se ainda não houver um super-admin ativo, cadastre a conta do proprietário, confirme que ele controla a conta e execute `npm run access:bootstrap -- email-do-proprietario` no diretório `backend`, com acesso autorizado ao banco. O cadastro público cria um administrador em um novo espaço, com sete dias gratuitos no Basic. A criação de usuários pelo menu **Usuários** segue o perfil escolhido, sem criar assinatura ou teste próprio.
 
 Clientes existentes seguem o campo `responsibleId`. Se o responsável estiver vazio ou pertencer a outra conta, o super-admin pode atribuir o responsável na tela **Clientes** para incluir o cliente no espaço do admin correspondente.
+
+## Planos e período de teste
+
+| Plano | Mensalidade | Limite por espaço |
+| --- | --- | --- |
+| Basic | R$ 59,90 | 5 clientes |
+| Premium | R$ 99,90 | 10 clientes |
+| Enterprise | R$ 159,90 | Ilimitado |
+
+Após aplicar as migrações, rode `npm run prisma:seed` no backend com a conexão do ambiente a publicar. É possível executar o seed novamente para atualizar o catálogo sem excluir clientes ou contas. Com Docker Compose, após a API aplicar as migrações, rode `docker compose exec app npm run prisma:seed` no diretório `backend`.
+
+Ao fim do teste, novos contratantes precisam escolher um plano. O checkout usa o Mercado Pago e só ativa a assinatura após a confirmação consultada no provedor. Configure `MERCADO_PAGO_ACCESS_TOKEN`, `FRONTEND_URL` e a notificação de assinatura para `/api/saas/webhook` no ambiente de deploy.
 
 ## Docker
 

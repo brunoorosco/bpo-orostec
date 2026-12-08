@@ -1,3 +1,4 @@
+import { subscriptionMiddleware } from '../middlewares/subscriptionAccess';
 import { Router } from 'express';
 import { ClientController } from '../controllers/ClientController';
 import { authMiddleware, adminMiddleware } from '../middlewares/authMiddleware';
@@ -6,7 +7,7 @@ const clientRoutes = Router();
 const clientController = new ClientController();
 
 // Todas as rotas de cliente requerem autenticação
-clientRoutes.use(authMiddleware);
+clientRoutes.use(authMiddleware, subscriptionMiddleware);
 
 clientRoutes.get('/', (req, res) => clientController.list(req, res));
 clientRoutes.get('/:id', (req, res) => clientController.show(req, res));
