@@ -1,44 +1,27 @@
-FROM node:22-alpine3.18 AS builder
-RUN apk update
-# RUN sed -i 's/https/http/' /etc/apk/repositories
+FROM node:22-bookworm AS builder
 
-# Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
-RUN apk add --no-cache libc6-compat
-# Set working directory
+RUN npm install --global pnpm@10.30.3
+
 WORKDIR /app
-COPY . .
-RUN npm install
-RUN npm run build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
-FROM node:22-alpine3.18 AS installer
-# RUN sed -i 's/https/http/' /etc/apk/repositories
-RUN apk update
-RUN apk add --no-cache libc6-compat
-RUN apk add --no-cache openssl
+COPY prisma ./prisma
+COPY src ./src
+COPY types ./types
+COPY tsconfig.json tsup.config.ts ./
+RUN npm run prisma:generate && npm run build
+
+FROM node:22-bookworm AS runner
+
 WORKDIR /app
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/package.json .
-COPY --from=builder /app/package-lock.json .
-RUN npm ci --omit=dev
-RUN npm run prisma:generate
+ENV NODE_ENV=production
 
-FROM node:22-alpine3.18 AS runner
-# RUN sed -i 's/https/http/' /etc/apk/repositories
-RUN apk update
-RUN apk add --no-cache libc6-compat
-RUN apk add --no-cache openssl
-WORKDIR /app
+COPY --from=builder --chown=node:node /app/package.json ./
+COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/prisma ./prisma
+COPY --from=builder --chown=node:node /app/dist ./dist
+RUN mkdir -p /app/temp && chown node:node /app/temp
 
-# Don't run production as root
-RUN addgroup --system --gid 1001 expressjs
-RUN adduser --system --uid 1001 expressjs
-
-RUN mkdir -p /app/temp \
-  && chown -R expressjs:expressjs /app
-  
-USER expressjs
-COPY --from=installer /app .
-
-# Run Prisma migrations and start the server
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run start"]
+USER node
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node dist/server.js"]

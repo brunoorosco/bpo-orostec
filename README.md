@@ -119,7 +119,7 @@ hw-capital/
 │   │   ├── seed.ts             # Dados de exemplo
 │   │   └── migrations/         # Migrations do banco
 │   ├── types/                  # Augmentação Express.Request
-│   ├── Dockerfile              # Build multi-stage Alpine
+│   ├── Dockerfile              # Build multi-stage Debian
 │   ├── docker-compose.yml      # Traefik + app
 │   └── *.md                    # Documentação auxiliar
 │
@@ -380,7 +380,7 @@ Clientes existentes seguem o campo `responsibleId`. Se o responsável estiver va
 
 ## Docker
 
-O backend possui Dockerfile multi-stage (Alpine) e `docker-compose.yml` com configuração de proxy reverso Traefik, facilitando o deploy em produção.
+O backend possui Dockerfile multi-stage (Debian) e `docker-compose.yml` com configuração de proxy reverso Traefik, facilitando o deploy em produção.
 
 ---
 
