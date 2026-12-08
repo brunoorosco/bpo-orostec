@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard,
+  Building2,
   LogOut,
   Users,
   FileText,
@@ -118,6 +119,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
   const roleLabel = isSuperAdmin ? "Super-admin" : isAdmin ? "Administrador do espaço" : "Acesso de consulta";
   const workspaceMenuItems = [
     ...bpoMenuItems,
+    ...(isAdmin || isSuperAdmin ? [{ icon: Building2, label: "Minha empresa", path: "/bpo/minha-empresa" }] : []),
     ...(isAdmin ? [usersMenuItem] : []),
     ...(user?.selfRegistered ? [{ icon: CreditCard, label: "Minha assinatura", path: "/dashboard/subscription" }] : []),
   ];

@@ -34,6 +34,7 @@ import PortfolioPage from "./pages/client/PortfolioPage";
 
 // BPO pages
 import BpoDashboard from "./pages/bpo/BpoDashboard";
+import MyCompany from "./pages/bpo/MyCompany";
 import BpoClients from "./pages/bpo/BpoClients";
 import Reconciliation from "./pages/bpo/Reconciliation";
 import ReconciliationDetail from "./pages/bpo/ReconciliationDetail";
@@ -157,6 +158,9 @@ function Router() {
       </Route>
       <Route path="/bpo/dashboard">
         {() => <ProtectedRoute component={BpoDashboard} />}
+      </Route>
+      <Route path="/bpo/minha-empresa">
+        {() => <ProtectedRoute component={MyCompany} adminOnly />}
       </Route>
       <Route path="/bpo/clients">
         {() => <ProtectedRoute component={BpoClients} />}

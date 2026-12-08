@@ -143,6 +143,7 @@ export const authAPI = {
 
 export interface Client {
   id: string;
+  isOwnCompany: boolean;
   name: string;
   email: string;
   phone: string;
@@ -155,6 +156,14 @@ export interface Client {
   responsibleId?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CompanyProfile {
+  name: string;
+  email: string;
+  phone: string;
+  cnpj: string;
+  address: string;
 }
 
 export interface CreateClientDTO {
@@ -170,10 +179,16 @@ export interface CreateClientDTO {
 }
 
 export const clientsAPI = {
-  list: async (params?: { search?: string; status?: string }) => {
+  list: async (params?: { search?: string; status?: string; includeOwnCompany?: boolean }) => {
     const response = await api.get<Client[]>('/clients', { params });
     return response.data;
   },
+
+  myCompany: async () =>
+    (await api.get<(CompanyProfile & { id: string }) | null>('/clients/my-company')).data,
+
+  saveMyCompany: async (profile: CompanyProfile) =>
+    (await api.put<CompanyProfile & { id: string }>('/clients/my-company', profile)).data,
 
   get: async (id: string) => {
     const response = await api.get<Client>(`/clients/${id}`);

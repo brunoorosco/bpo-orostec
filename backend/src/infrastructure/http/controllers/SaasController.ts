@@ -109,7 +109,7 @@ export class SaasController {
       await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${user.id} FOR UPDATE`;
       const plan = await tx.saasPlan.findFirst({ where: { id: planId, active: true } });
       if (!plan) throw new AppError('Plano não encontrado ou inativo', 404);
-      if (plan.maxClients > 0 && await tx.client.count({ where: { responsibleId: user.id } }) > plan.maxClients) {
+      if (plan.maxClients > 0 && await tx.client.count({ where: { responsibleId: user.id, isOwnCompany: false } }) > plan.maxClients) {
         throw new AppError('Escolha um plano que comporte os clientes já cadastrados no seu espaço', 409);
       }
 
@@ -460,7 +460,7 @@ export class SaasController {
           },
         },
         _count: {
-          select: { clients: true },
+          select: { clients: { where: { isOwnCompany: false } } },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -519,7 +519,7 @@ export class SaasController {
       prisma.user.count(),
       prisma.saasSubscription.count(),
       prisma.saasSubscription.count({ where: { status: 'ACTIVE' } }),
-      prisma.client.count(),
+      prisma.client.count({ where: { isOwnCompany: false } }),
       prisma.payment.count(),
       prisma.payment.aggregate({
         where: { status: 'PAID' },
