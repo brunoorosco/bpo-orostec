@@ -1,11 +1,51 @@
+import { Prisma } from '@prisma/client';
 import { injectable } from 'tsyringe';
 import { PrismaClient } from '../PrismaClient';
 import { User, AuthProvider } from '@domain/entities/User';
-import { IUserRepository, CreateUserDTO, UpdateUserDTO } from '@domain/repositories/IUserRepository';
+import { IUserRepository, CreateUserDTO, UpdateUserDTO, TrialPlanUnavailableError } from '@domain/repositories/IUserRepository';
 
 @injectable()
 export class PrismaUserRepository implements IUserRepository {
   private prisma = PrismaClient.getInstance();
+
+  async createTrialAccount(data: Pick<CreateUserDTO, 'name' | 'email' | 'password' | 'googleId' | 'picture'>): Promise<User> {
+    const basic = await this.prisma.saasPlan.findUnique({
+      where: { code: 'basic' },
+      select: { id: true, active: true },
+    });
+    if (!basic?.active) throw new TrialPlanUnavailableError();
+
+    const now = new Date();
+    const trialEndsAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          ...data,
+          provider: data.googleId ? AuthProvider.GOOGLE : AuthProvider.LOCAL,
+          role: 'ADMIN',
+          selfRegistered: true,
+          subscription: {
+            create: {
+              planId: basic.id,
+              status: 'TRIALING',
+              trialEndsAt,
+              currentPeriodStart: now,
+              currentPeriodEnd: trialEndsAt,
+            },
+          },
+        },
+      });
+      return this.mapToDomain(user);
+    } catch (error) {
+      // Um primeiro login repetido pode concorrer com o cadastro da mesma identidade.
+      if (data.googleId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const existing = await this.findByGoogleId(data.googleId);
+        if (existing) return existing;
+      }
+      throw error;
+    }
+  }
 
   async create(data: CreateUserDTO): Promise<User> {
     const user = await this.prisma.user.create({
