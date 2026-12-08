@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 interface Plan {
   id: string;
   name: string;
-  price: number;
+  price: number | string;
   description: string | null;
   features: string[];
   active: boolean;
@@ -43,7 +43,7 @@ export default function Plans() {
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [formData, setFormData] = useState<PlanFormData>(emptyFormData);
 
-  const { data: plans = [], isLoading } = useQuery<Plan[]>({
+  const { data: plans = [], isLoading, isError, refetch } = useQuery<Plan[]>({
     queryKey: ["plans"],
     queryFn: async () => (await api.get<Plan[]>("/plans")).data,
   });
@@ -90,7 +90,7 @@ export default function Plans() {
     setSelectedPlan(plan);
     setFormData({
       name: plan.name,
-      price: String(plan.price),
+      price: maskCurrency(String(Math.round(Number(plan.price) * 100))),
       description: plan.description || "",
       features: (plan.features || []).join("\n"),
       active: plan.active,
@@ -108,7 +108,7 @@ export default function Plans() {
       toast.error("Nome do plano é obrigatório");
       return;
     }
-    const price = Number(unmaskCurrency(formData.price));
+    const price = Number(unmaskCurrency(formData.price)) / 100;
     if (!price || price <= 0) {
       toast.error("Preço inválido");
       return;
@@ -116,7 +116,7 @@ export default function Plans() {
     createMutation.mutate({
       name: formData.name,
       price,
-      description: formData.description || undefined,
+      description: formData.description.trim(),
       features: formData.features.split("\n").filter((f) => f.trim()),
       active: formData.active,
     });
@@ -128,7 +128,7 @@ export default function Plans() {
       toast.error("Nome do plano é obrigatório");
       return;
     }
-    const price = Number(unmaskCurrency(formData.price));
+    const price = Number(unmaskCurrency(formData.price)) / 100;
     if (!price || price <= 0) {
       toast.error("Preço inválido");
       return;
@@ -138,7 +138,7 @@ export default function Plans() {
       data: {
         name: formData.name,
         price,
-        description: formData.description || undefined,
+        description: formData.description.trim(),
         features: formData.features.split("\n").filter((f) => f.trim()),
         active: formData.active,
       },
@@ -150,8 +150,8 @@ export default function Plans() {
     deleteMutation.mutate(selectedPlan.id);
   };
 
-  const formatPrice = (value: number) =>
-    value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const formatPrice = (value: string | number) =>
+    Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   return (
     <BpoLayout>
@@ -173,6 +173,8 @@ export default function Plans() {
           <div className="flex items-center justify-center py-16">
             <div className="w-8 h-8 border-4 border-gold border-t-transparent rounded-full animate-spin" />
           </div>
+        ) : isError ? (
+          <p role="alert">Não foi possível carregar os planos. <Button variant="link" onClick={() => void refetch()}>Tentar novamente</Button></p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {plans.map((plan) => (
@@ -223,7 +225,7 @@ export default function Plans() {
           </div>
         )}
 
-        {!isLoading && plans.length === 0 && (
+        {!isLoading && !isError && plans.length === 0 && (
           <Card className="luxury-card bg-ivory border-gold/20">
             <CardContent className="pt-12 pb-12 text-center">
               <p className="text-lg text-charcoal-light">Nenhum plano cadastrado</p>

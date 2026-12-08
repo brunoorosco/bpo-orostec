@@ -297,9 +297,9 @@ export class SaasController {
 
   async adminCreatePlan(req: Request, res: Response) {
     const schema = z.object({
-      name: z.string().min(1),
-      price: z.number().positive(),
-      maxClients: z.number().int().nonnegative().default(5),
+      name: z.string().trim().min(1),
+      price: z.number().positive().max(99999999.99),
+      maxClients: z.number().int().nonnegative().max(2147483647).default(5),
       description: z.string().optional(),
       features: z.array(z.string()).default([]),
       mercadopagoPlanId: z.string().optional(),
@@ -321,9 +321,9 @@ export class SaasController {
     const id = z.string().parse(req.params.id);
 
     const schema = z.object({
-      name: z.string().min(1).optional(),
-      price: z.number().positive().optional(),
-      maxClients: z.number().int().nonnegative().optional(),
+      name: z.string().trim().min(1).optional(),
+      price: z.number().positive().max(99999999.99).optional(),
+      maxClients: z.number().int().nonnegative().max(2147483647).optional(),
       description: z.string().optional(),
       features: z.array(z.string()).optional(),
       active: z.boolean().optional(),
@@ -338,6 +338,10 @@ export class SaasController {
 
     if (!existing) {
       throw new AppError('Plano não encontrado', 404);
+    }
+
+    if (existing.code === 'basic' && data.active === false) {
+      throw new AppError('O plano Basic precisa estar ativo para liberar o teste grátis', 409);
     }
 
     const plan = await prisma.saasPlan.update({
@@ -359,7 +363,9 @@ export class SaasController {
       throw new AppError('Plano não encontrado', 404);
     }
 
-    // Soft delete - just deactivate
+    if (existing.code === 'basic') {
+      throw new AppError('O plano Basic precisa estar ativo para liberar o teste grátis', 409);
+    }
     await prisma.saasPlan.update({
       where: { id },
       data: { active: false },
