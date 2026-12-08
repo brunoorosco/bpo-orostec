@@ -3,6 +3,7 @@ import { ChevronRight, Home } from "lucide-react";
 
 const routeNames: Record<string, string> = {
   "/bpo/dashboard": "Dashboard",
+  "/dashboard/subscription": "Minha assinatura",
   "/bpo/clients": "Clientes",
   "/bpo/reconciliation": "Conciliação Bancária",
   "/bpo/cashflow": "Fluxo de Caixa",
@@ -18,11 +19,13 @@ export default function Breadcrumbs() {
   const pathSegments = location.split("/").filter(Boolean);
   
   // Construir breadcrumbs
-  const breadcrumbs = pathSegments.map((segment, index) => {
-    const path = `/${pathSegments.slice(0, index + 1).join("/")}`;
-    const name = routeNames[path] || segment.charAt(0).toUpperCase() + segment.slice(1);
-    return { path, name };
-  });
+  const breadcrumbs = location === "/dashboard/subscription"
+    ? [{ path: location, name: routeNames[location] }]
+    : pathSegments.map((segment, index) => {
+        const path = `/${pathSegments.slice(0, index + 1).join("/")}`;
+        const name = routeNames[path] || segment.charAt(0).toUpperCase() + segment.slice(1);
+        return { path, name };
+      });
 
   // Não mostrar breadcrumbs na home ou páginas de login
   if (location === "/" || location === "/login" || location === "/pricing") {
@@ -31,7 +34,7 @@ export default function Breadcrumbs() {
 
   return (
     <nav className="flex items-center gap-2 text-sm mb-6 px-1">
-      <Link href="/bpo/dashboard">
+      <Link href="/bpo">
         <div className="flex items-center gap-1 text-charcoal-light hover:text-gold transition-colors cursor-pointer">
           <Home className="w-4 h-4" />
           <span className="hidden sm:inline">Início</span>

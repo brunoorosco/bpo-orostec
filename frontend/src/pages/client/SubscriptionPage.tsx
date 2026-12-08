@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import BpoLayout from "@/components/BpoLayout";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,7 @@ interface Subscription {
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function SubscriptionPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [checkingOut, setCheckingOut] = useState<string | null>(null);
   const catalog = useQuery({ queryKey: ["saas-plans"], queryFn: listSaasPlans });
@@ -50,19 +50,9 @@ export default function SubscriptionPage() {
   }
 
   return (
-    <main className="min-h-screen bg-ivory px-4 py-10">
+    <BpoLayout>
       <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="font-serif text-4xl font-bold text-charcoal">Minha assinatura</h1>
-            <p className="mt-2 text-charcoal-light">{user?.email}</p>
-          </div>
-          <div className="flex gap-2">
-            {(inTrial || paid || (subscription.isSuccess && !user?.selfRegistered)) &&
-              <Button asChild variant="outline"><Link href="/bpo">Voltar ao BPO</Link></Button>}
-            <Button variant="outline" onClick={logout}>Sair</Button>
-          </div>
-        </header>
+        <h1 className="font-serif text-4xl font-bold text-charcoal">Minha assinatura</h1>
 
         {subscription.isPending && <p role="status">Consultando sua assinatura…</p>}
         {subscription.isError && <p role="alert">Não foi possível consultar sua assinatura.</p>}
@@ -100,6 +90,6 @@ export default function SubscriptionPage() {
           ))}
         </div>
       </div>
-    </main>
+    </BpoLayout>
   );
 }

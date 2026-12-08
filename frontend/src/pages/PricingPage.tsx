@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Check, Crown, Star, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
-import { useSimpleAuth } from "@/hooks/useSimpleAuth";
+import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { listSaasPlans } from "@/lib/api-client";
 
@@ -15,7 +15,7 @@ export default function PricingPage() {
     highlighted: plan.code === "premium",
     features: [plan.maxClients === 0 ? "Clientes ilimitados" : `Até ${plan.maxClients} clientes`, ...plan.features],
   }));
-  const { isAuthenticated } = useSimpleAuth();
+  const { isAuthenticated } = useAuth();
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -36,7 +36,7 @@ export default function PricingPage() {
                 Início
               </a>
             </Link>
-            <Link href={isAuthenticated ? "/dashboard" : "/login"}>
+            <Link href={isAuthenticated ? "/bpo" : "/login"}>
               <button className="glow-button px-3 md:px-6 py-2 md:py-2.5 rounded-sm font-semibold tracking-wide text-xs md:text-base">
                 {isAuthenticated ? (
                   <>

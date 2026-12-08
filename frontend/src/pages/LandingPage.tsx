@@ -1,29 +1,9 @@
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { TrendingUp, Shield, Zap, BarChart3, Lock, Globe, ArrowRight, ChevronDown } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/useAuth";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { useAccessType } from "@/contexts/AccessTypeContext";
-
 export default function LandingPage() {
   const { isAuthenticated } = useAuth();
-  const { setAccessType } = useAccessType();
-  const [, setLocation] = useLocation();
-
-  const handleAccessClick = (type: "investimentos" | "bpo") => {
-    setAccessType(type);
-    if (isAuthenticated) {
-      setLocation(type === "investimentos" ? "/dashboard" : "/bpo/dashboard");
-    } else {
-      setLocation("/login");
-    }
-  };
-
   return (
     <div className="min-h-screen bg-ivory deco-pattern">
       {/* Header */}
@@ -46,31 +26,12 @@ export default function LandingPage() {
                 Planos
               </a>
             </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="glow-button px-3 md:px-6 py-2 md:py-2.5 rounded-sm font-semibold tracking-wide text-xs md:text-base">
-                  <span className="hidden md:inline">ACESSAR</span>
-                  <span className="md:hidden">ENTRAR</span>
-                  <ChevronDown className="inline-block ml-1 md:ml-2 w-3 md:w-4 h-3 md:h-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 bg-emerald-dark border-gold/30">
-                <DropdownMenuItem 
-                  onClick={() => handleAccessClick("investimentos")}
-                  className="text-cream hover:bg-emerald-light hover:text-gold cursor-pointer py-3 font-medium"
-                >
-                  <TrendingUp className="w-4 h-4 mr-2" />
-                  Investimentos
-                </DropdownMenuItem>
-                <DropdownMenuItem 
-                  onClick={() => handleAccessClick("bpo")}
-                  className="text-cream hover:bg-emerald-light hover:text-gold cursor-pointer py-3 font-medium"
-                >
-                  <BarChart3 className="w-4 h-4 mr-2" />
-                  BPO Financeiro
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Link
+              href="/login"
+              className="glow-button px-3 md:px-6 py-2 md:py-2.5 rounded-sm font-semibold tracking-wide text-xs md:text-base"
+            >
+              ENTRAR
+            </Link>
           </nav>
         </div>
       </header>
@@ -117,7 +78,7 @@ export default function LandingPage() {
               transition={{ duration: 0.8, delay: 0.4 }}
               className="flex flex-col sm:flex-row gap-4 md:gap-6 justify-center items-center px-4"
             >
-              <Link href={isAuthenticated ? "/dashboard" : "/login"}>
+              <Link href={isAuthenticated ? "/bpo" : "/login"}>
                 <button className="w-full sm:w-auto glow-button pulse-cta px-6 md:px-10 py-3 md:py-4 rounded-sm text-base md:text-lg font-bold tracking-wider relative z-10">
                   {isAuthenticated ? "IR PARA DASHBOARD" : "COMEÇAR AGORA"}
                   <ArrowRight className="inline-block ml-2 w-4 md:w-5 h-4 md:h-5" />
@@ -261,7 +222,7 @@ export default function LandingPage() {
           <p className="text-xl text-cream mb-10 max-w-2xl mx-auto">
             Junte-se a centenas de empresas que confiam na Orostec Capital para ter controle total das finanças.
           </p>
-          <Link href={isAuthenticated ? "/dashboard" : "/login"}>
+          <Link href={isAuthenticated ? "/bpo" : "/login"}>
             <button className="glow-button pulse-cta px-12 py-5 rounded-sm text-xl font-bold tracking-wider">
               {isAuthenticated ? "ACESSAR DASHBOARD" : "COMEÇAR GRATUITAMENTE"}
             </button>
