@@ -4,7 +4,7 @@ import { Lock, Mail, Eye, EyeOff, ArrowRight, Shield } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { GoogleOAuthProvider, useGoogleLogin } from "@react-oauth/google";
-import { getRedirectPath, getSavedAccessType } from "@/lib/redirect-helper";
+import { isAxiosError } from "axios";
 import { authAPI } from "@/lib/api-client";
 
 // ✅ Separar o formulário em componente filho para poder usar useGoogleLogin
@@ -14,45 +14,42 @@ function LoginForm() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(() => !!localStorage.getItem("hw-token"));
   const [formData, setFormData] = useState({ email: "", password: "" });
 
   useEffect(() => {
     const token = localStorage.getItem("hw-token");
-    const userDataStr = localStorage.getItem("hw-user");
+    if (!token) return;
 
-    if (token && userDataStr && !isRedirecting) {
-      try {
-        const userData = JSON.parse(userDataStr);
-        const accessType = getSavedAccessType();
-        const redirectPath = getRedirectPath(
-          userData.role,
-          accessType || undefined
-        );
-        setIsRedirecting(true);
-        setTimeout(() => setLocation(redirectPath), 100);
-      } catch {
+    const controller = new AbortController();
+    void authAPI.me(controller.signal).then(user => {
+      if (controller.signal.aborted || localStorage.getItem("hw-token") !== token) return;
+
+      localStorage.setItem("hw-user", JSON.stringify(user));
+      setLocation("/bpo", { replace: true });
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+
+      if (isAxiosError(error) && error.response?.status === 401 && localStorage.getItem("hw-token") === token) {
         localStorage.removeItem("hw-token");
         localStorage.removeItem("hw-user");
       }
-    }
-  }, []);
+      setCheckingSession(false);
+    });
+
+    return () => controller.abort();
+  }, [setLocation]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     try {
-      const response = await authAPI.login({
+      await authAPI.login({
         email: formData.email,
         password: formData.password,
       });
       toast.success("Login realizado com sucesso!");
-      const accessType = getSavedAccessType();
-      const redirectPath = getRedirectPath(
-        response.user.role,
-        accessType || undefined
-      );
-      setLocation(redirectPath);
+      setLocation("/bpo", { replace: true });
     } catch (error: any) {
       if (error.response) {
         const status = error.response.status;
@@ -84,7 +81,7 @@ function LoginForm() {
       if (!response.user || !response.token)
         throw new Error("Resposta inválida");
       toast.success("Login com Google realizado com sucesso!");
-      setLocation(getRedirectPath(response.user.role, getSavedAccessType() ?? undefined));
+      setLocation("/bpo", { replace: true });
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
@@ -103,12 +100,12 @@ function LoginForm() {
     onError: () => toast.error("Erro ao autenticar com Google"),
   });
 
-  if (isRedirecting) {
+  if (checkingSession) {
     return (
       <div className="min-h-screen bg-ivory flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-16 h-16 border-4 border-gold border-t-transparent rounded-full animate-spin" />
-          <p className="text-charcoal font-semibold">Redirecionando...</p>
+          <p className="text-charcoal font-semibold">Verificando sua sessão…</p>
         </div>
       </div>
     );

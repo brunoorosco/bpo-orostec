@@ -118,7 +118,7 @@ function ProtectedRoute({
 
 function BpoHome() {
   const { user } = useAuth();
-  return <Redirect to={getRedirectPath(user?.role, "bpo")} />;
+  return <Redirect to={getRedirectPath(user?.role)} />;
 }
 
 function Router() {

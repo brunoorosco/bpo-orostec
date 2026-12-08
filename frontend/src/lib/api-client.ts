@@ -125,8 +125,8 @@ export const authAPI = {
     return response.data;
   },
 
-  me: async () => {
-    const response = await api.get('/auth/me');
+  me: async (signal?: AbortSignal) => {
+    const response = await api.get('/auth/me', { signal });
     return response.data;
   },
 
