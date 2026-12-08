@@ -115,7 +115,7 @@ export default function Home() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center">
-                <span className="text-white font-bold text-xl">HW</span>
+                <span className="text-white font-bold text-xl">BdO</span>
               </div>
               <span className="text-xl font-semibold text-foreground">
                 Orostec Capital

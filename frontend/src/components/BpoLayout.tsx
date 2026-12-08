@@ -172,7 +172,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
                 }`}
                 style={{ fontFamily: "'Playfair Display', serif" }}
               >
-                {sidebarCollapsed ? "HW" : "Orostec Capital"}
+                {sidebarCollapsed ? "BdO" : "Orostec Capital"}
               </div>
             </Link>
             {!sidebarCollapsed && (
