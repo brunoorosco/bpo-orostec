@@ -5,6 +5,7 @@ const routeNames: Record<string, string> = {
   "/bpo/dashboard": "Dashboard",
   "/dashboard/subscription": "Minha assinatura",
   "/bpo/clients": "Clientes",
+  "/bpo/minha-empresa": "Minha empresa",
   "/bpo/reconciliation": "Conciliação Bancária",
   "/bpo/cashflow": "Fluxo de Caixa",
   "/bpo/reports": "Relatórios",

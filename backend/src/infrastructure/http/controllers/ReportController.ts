@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import PDFDocument from 'pdfkit';
 import { z } from 'zod';
-import { clientScope } from '../middlewares/clientAccess';
+import { cashFlowClientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -60,7 +60,7 @@ function summarize(
 async function loadCashFlowReport(req: Request) {
   const range = reportQuery.parse(req.query);
   const { clientId, startDate, endDate } = range;
-  const scope = clientScope(req.user!);
+  const scope = cashFlowClientScope(req.user!);
   const client = await prisma.client.findFirst({
     where: { AND: [{ id: clientId }, scope] },
     select: { name: true, cnpj: true },
@@ -154,7 +154,7 @@ export class ReportController {
       .text(` ${client.name}`);
 
     doc.font('Helvetica-Bold', 11).fillColor('#333');
-    rightAlignText(doc, `CNPJ: ${client.cnpj}`, row1Y);
+    if (client.cnpj) rightAlignText(doc, `CNPJ: ${client.cnpj}`, row1Y);
 
     y = doc.y + 5;
 

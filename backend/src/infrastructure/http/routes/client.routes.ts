@@ -10,6 +10,8 @@ const clientController = new ClientController();
 clientRoutes.use(authMiddleware, subscriptionMiddleware);
 
 clientRoutes.get('/', (req, res) => clientController.list(req, res));
+clientRoutes.get('/my-company', adminMiddleware, (req, res) => clientController.myCompany(req, res));
+clientRoutes.put('/my-company', adminMiddleware, (req, res) => clientController.saveMyCompany(req, res));
 clientRoutes.get('/:id', (req, res) => clientController.show(req, res));
 clientRoutes.post('/', adminMiddleware, (req, res) => clientController.create(req, res));
 clientRoutes.put('/:id', adminMiddleware, (req, res) => clientController.update(req, res));

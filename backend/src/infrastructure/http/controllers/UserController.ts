@@ -30,7 +30,7 @@ const createInput = userInput.partial({ role: true, active: true, clientId: true
 
 function managedUsers(actor: NonNullable<Request['user']>): Prisma.UserWhereInput {
   if (actor.role === 'SUPER_ADMIN') return {};
-  return { role: 'USER', client: { responsibleId: actor.id } };
+  return { role: 'USER', client: { responsibleId: actor.id, isOwnCompany: false } };
 }
 
 async function validateAssignment(

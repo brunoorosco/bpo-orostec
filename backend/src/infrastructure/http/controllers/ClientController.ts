@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
-import { clientScope } from '../middlewares/clientAccess';
+import { cashFlowClientScope, clientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -49,16 +49,53 @@ async function enforceClientLimit(tx: Prisma.TransactionClient, ownerId: string)
   if (!subscription) return;
 
   const maxClients = subscription.plan.maxClients;
-  if (maxClients > 0 && await tx.client.count({ where: { responsibleId: ownerId } }) >= maxClients) {
+  if (maxClients > 0 && await tx.client.count({ where: { responsibleId: ownerId, isOwnCompany: false } }) >= maxClients) {
     throw new AppError(`Este plano permite até ${maxClients} clientes. Escolha um plano com limite maior.`, 409);
   }
 }
 
+const companyProfile = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.union([z.literal(''), z.string().email()]),
+  phone: z.string().trim().max(30),
+  cnpj: z.string().trim().regex(/^(?:\d{14}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})?$/),
+  address: z.string().trim().max(250),
+});
+
+const companyFields = {
+  id: true, name: true, email: true, phone: true, cnpj: true, address: true,
+} as const;
+
 export class ClientController {
+  async myCompany(req: Request, res: Response) {
+    const company = await prisma.client.findFirst({
+      where: { id: `company-${req.user!.id}`, responsibleId: req.user!.id, isOwnCompany: true },
+      select: companyFields,
+    });
+    return res.json(company);
+  }
+
+  async saveMyCompany(req: Request, res: Response) {
+    const ownerId = req.user!.id;
+    const id = `company-${ownerId}`;
+    const data = companyProfile.parse(req.body);
+    const company = await prisma.client.upsert({
+      where: { id },
+      create: {
+        id, ...data, responsibleId: ownerId, isOwnCompany: true,
+        plan: 'Empresa própria', monthlyValue: 0,
+      },
+      update: data,
+      select: companyFields,
+    });
+    return res.json(company);
+  }
+
   async list(req: Request, res: Response) {
     const { search, status } = req.query;
 
-    const where: any = { ...clientScope(req.user!) };
+    const scope = req.query.includeOwnCompany === 'true' ? cashFlowClientScope : clientScope;
+    const where: Prisma.ClientWhereInput = { AND: scope(req.user!) };
 
     if (search) {
       where.OR = [
@@ -69,7 +106,7 @@ export class ClientController {
     }
 
     if (status) {
-      where.status = status;
+      where.status = z.string().parse(status);
     }
 
     const clients = await prisma.client.findMany({

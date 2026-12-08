@@ -44,8 +44,9 @@ export default function Reports() {
   const [selectedMonth, setSelectedMonth] = useState(months[0].value);
   const [downloading, setDownloading] = useState(false);
 
-  const clients = useQuery({ queryKey: ["clients-for-reports"], queryFn: () => clientsAPI.list(), refetchOnWindowFocus: true });
+  const clients = useQuery({ queryKey: ["cash-flow-targets"], queryFn: () => clientsAPI.list({ includeOwnCompany: true }), refetchOnWindowFocus: true });
   const available = clients.data ?? [];
+  const hasClients = available.some(client => !client.isOwnCompany);
   const requestedClient = selectedClient || new URLSearchParams(search).get("clientId");
   const clientId = !clients.isError && available.some(client => client.id === requestedClient)
     ? requestedClient ?? ""
@@ -104,15 +105,15 @@ export default function Reports() {
         {!clients.isPending && !clients.isError && available.length === 0 && <p>Nenhum cliente disponível para este acesso.</p>}
         {!clients.isError && available.length > 0 && (
           <div className="flex flex-wrap gap-4">
-            <div className="w-full sm:w-72 space-y-2">
-              <Label htmlFor="report-client">Cliente</Label>
+            {hasClients && <div className="w-full sm:w-72 space-y-2">
+              <Label htmlFor="report-client">Empresa ou cliente</Label>
               <Select value={clientId} onValueChange={setSelectedClient}>
-                <SelectTrigger id="report-client"><SelectValue placeholder="Selecione um cliente" /></SelectTrigger>
+                <SelectTrigger id="report-client"><SelectValue placeholder="Selecione uma empresa ou cliente" /></SelectTrigger>
                 <SelectContent>
-                  {available.map(client => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}
+                  {available.map(client => <SelectItem key={client.id} value={client.id}>{client.isOwnCompany ? "Minha empresa" : client.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </div>
+            </div>}
             <div className="w-full sm:w-56 space-y-2">
               <Label htmlFor="report-period">Período</Label>
               <Select value={selectedMonth} onValueChange={setSelectedMonth}>

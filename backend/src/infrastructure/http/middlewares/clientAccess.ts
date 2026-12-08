@@ -3,15 +3,25 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../database/prisma/PrismaClient';
 import { AppError } from './errorHandler';
 
-export function clientScope(user: NonNullable<Request['user']>): Prisma.ClientWhereInput {
-  if (user.role === 'SUPER_ADMIN') return {};
-  if (user.role === 'USER' && user.clientId) return { id: user.clientId };
-  return { responsibleId: user.id };
+type Actor = NonNullable<Request['user']>;
+
+export function clientScope(user: Actor): Prisma.ClientWhereInput {
+  if (user.role === 'SUPER_ADMIN') return { isOwnCompany: false };
+  if (user.role === 'USER' && user.clientId) return { id: user.clientId, isOwnCompany: false };
+  return { responsibleId: user.id, isOwnCompany: false };
 }
 
-export async function requireClient(user: NonNullable<Request['user']>, clientId: string) {
+export function cashFlowClientScope(user: Actor): Prisma.ClientWhereInput {
+  if (user.role === 'USER') return clientScope(user);
+  return {
+    OR: [clientScope(user), { responsibleId: user.id, isOwnCompany: true }],
+  };
+}
+
+export async function requireClient(user: Actor, clientId: string, includeOwnCompany = false) {
+  const scope = includeOwnCompany ? cashFlowClientScope(user) : clientScope(user);
   const client = await prisma.client.findFirst({
-    where: { AND: [{ id: clientId }, clientScope(user)] },
+    where: { AND: [{ id: clientId }, scope] },
     select: { id: true },
   });
   if (!client) throw new AppError('Cliente não encontrado', 404);

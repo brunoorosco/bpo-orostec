@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,7 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import BpoLayout from "@/components/BpoLayout";
 import { maskCurrency, unmaskCurrency } from "@/lib/validators";
-import { cashflowAPI, clientsAPI, type CashFlowMovement, type CashFlowSummary, type Client } from "@/lib/api-client";
+import { cashflowAPI, clientsAPI, type CashFlowMovement } from "@/lib/api-client";
 
 interface MonthlyData {
   month: string;
@@ -78,20 +79,39 @@ function buildMonthlyData(movements: CashFlowMovement[]): MonthlyData[] {
 export default function CashFlow() {
   const { user } = useAuth();
   const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
-  const [clients, setClients] = useState<Client[]>([]);
-  const [selectedClient, setSelectedClient] = useState<string>("");
+  const [chosenClient, setChosenClient] = useState("");
+  const queryClient = useQueryClient();
   const [selectedPeriod, setSelectedPeriod] = useState("30");
+  const [editingMovementId, setEditingMovementId] = useState<string | null>(null);
   const [isAddMovementDialogOpen, setIsAddMovementDialogOpen] = useState(false);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedMovement, setSelectedMovement] = useState<CashFlowMovement | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isPageLoading, setIsPageLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState<string>("todos");
-
-  const [summary, setSummary] = useState<CashFlowSummary | null>(null);
-  const [movements, setMovements] = useState<CashFlowMovement[]>([]);
-  const [monthlyData, setMonthlyData] = useState<MonthlyData[]>([]);
+  const targets = useQuery({
+    queryKey: ["cash-flow-targets"],
+    queryFn: () => clientsAPI.list({ includeOwnCompany: true }),
+  });
+  const available = targets.data ?? [];
+  const company = available.find(client => client.isOwnCompany);
+  const hasClients = available.some(client => !client.isOwnCompany);
+  const selected = available.find(client => client.id === chosenClient) ?? company ?? available[0];
+  const selectedClient = selected?.id ?? "";
+  const cashFlow = useQuery({
+    queryKey: ["cash-flow-movements", selectedClient],
+    enabled: !!selectedClient,
+    queryFn: async () => {
+      const [summary, movements] = await Promise.all([
+        cashflowAPI.summary({ clientId: selectedClient }),
+        cashflowAPI.list({ clientId: selectedClient }),
+      ]);
+      return { summary, movements };
+    },
+  });
+  const summary = cashFlow.data?.summary;
+  const movements = cashFlow.data?.movements ?? [];
+  const monthlyData = buildMonthlyData(movements);
 
   const [formData, setFormData] = useState({
     type: "entrada" as "entrada" | "saida",
@@ -103,46 +123,8 @@ export default function CashFlow() {
     observation: "",
   });
 
-  useEffect(() => {
-    clientsAPI.list().then(data => {
-      setClients(data);
-      if (data.length > 0) {
-        setSelectedClient(data[0].id);
-      }
-    }).catch(() => {
-      toast.error("Erro ao carregar clientes");
-    }).finally(() => {
-      setIsPageLoading(false);
-    });
-  }, []);
-
-  const fetchData = useCallback(async (clientId: string) => {
-    if (!clientId) return;
-
-    setIsLoading(true);
-    try {
-      const [summaryData, movementsData] = await Promise.all([
-        cashflowAPI.summary({ clientId }),
-        cashflowAPI.list({ clientId }),
-      ]);
-
-      setSummary(summaryData);
-      setMovements(movementsData);
-      setMonthlyData(buildMonthlyData(movementsData));
-    } catch {
-      toast.error("Erro ao carregar dados de fluxo de caixa");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (selectedClient) {
-      fetchData(selectedClient);
-    }
-  }, [selectedClient, fetchData]);
-
   const resetForm = () => {
+    setEditingMovementId(null);
     setFormData({
       type: "entrada",
       description: "",
@@ -154,7 +136,7 @@ export default function CashFlow() {
     });
   };
 
-  const handleAddMovement = async () => {
+  const handleSaveMovement = async () => {
     if (!formData.description || !formData.amount || !formData.date) {
       toast.error("Preencha todos os campos obrigatórios");
       return;
@@ -164,23 +146,28 @@ export default function CashFlow() {
     try {
       const amount = parseFloat(unmaskCurrency(formData.amount)) / 100;
 
-      await cashflowAPI.create({
-        clientId: selectedClient,
-        type: formData.type === "entrada" ? "ENTRADA" : "SAIDA",
+      const movement = {
+        type: formData.type === "entrada" ? "ENTRADA" as const : "SAIDA" as const,
         description: formData.description,
         amount,
         date: formData.date,
-        category: formData.category || undefined,
-        document: formData.document || undefined,
-        observation: formData.observation || undefined,
-      });
+        category: formData.category,
+        document: formData.document,
+        observation: formData.observation,
+      };
 
-      toast.success("Movimentação adicionada com sucesso!");
+      if (editingMovementId) {
+        await cashflowAPI.update(editingMovementId, movement);
+      } else {
+        await cashflowAPI.create({ ...movement, clientId: selectedClient });
+      }
+
+      toast.success(editingMovementId ? "Movimentação atualizada com sucesso!" : "Movimentação adicionada com sucesso!");
       setIsAddMovementDialogOpen(false);
       resetForm();
-      fetchData(selectedClient);
+      void queryClient.invalidateQueries({ queryKey: ["cash-flow-movements", selectedClient] });
     } catch {
-      toast.error("Erro ao adicionar movimentação");
+      toast.error("Erro ao salvar movimentação");
     } finally {
       setIsLoading(false);
     }
@@ -195,7 +182,7 @@ export default function CashFlow() {
       toast.success("Movimentação excluída com sucesso!");
       setIsDeleteDialogOpen(false);
       setSelectedMovement(null);
-      fetchData(selectedClient);
+      void queryClient.invalidateQueries({ queryKey: ["cash-flow-movements", selectedClient] });
     } catch {
       toast.error("Erro ao excluir movimentação");
     } finally {
@@ -206,10 +193,11 @@ export default function CashFlow() {
   const goToEdit = () => {
     setIsDetailsDialogOpen(false);
     if (selectedMovement) {
+      setEditingMovementId(selectedMovement.id);
       setFormData({
         type: selectedMovement.type === "ENTRADA" ? "entrada" : "saida",
         description: selectedMovement.description,
-        amount: (selectedMovement.amount * 100).toString(),
+        amount: Math.round(Number(selectedMovement.amount) * 100).toString(),
         date: selectedMovement.date.split("T")[0],
         category: selectedMovement.category || "",
         document: selectedMovement.document || "",
@@ -239,11 +227,32 @@ export default function CashFlow() {
     1
   );
 
-  if (isPageLoading) {
+  if (targets.isPending) {
     return (
       <BpoLayout>
         <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[60vh]">
           <Loader2 className="w-8 h-8 animate-spin text-gold" />
+        </div>
+      </BpoLayout>
+    );
+  }
+
+  if (targets.isError || !selected) {
+    return (
+      <BpoLayout>
+        <div className="max-w-7xl mx-auto space-y-4">
+          <h1 className="font-serif text-3xl font-bold">Fluxo de Caixa</h1>
+          {targets.isError ? (
+            <>
+              <p role="alert">Não foi possível carregar os caixas.</p>
+              <Button variant="outline" onClick={() => void targets.refetch()}>Tentar novamente</Button>
+            </>
+          ) : canEdit ? (
+            <>
+              <p>Cadastre os dados da sua empresa para começar a registrar entradas e saídas.</p>
+              <Button asChild><Link href="/bpo/minha-empresa">Cadastrar minha empresa</Link></Button>
+            </>
+          ) : <p>Nenhum cliente disponível para este acesso.</p>}
         </div>
       </BpoLayout>
     );
@@ -257,7 +266,7 @@ export default function CashFlow() {
             <h1 className="text-3xl md:text-4xl font-bold text-charcoal mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
               Fluxo de Caixa
             </h1>
-            <p className="text-charcoal-light">Acompanhe o fluxo de caixa dos seus clientes</p>
+            <p className="text-charcoal-light">{selected.isOwnCompany ? `Minha empresa · ${selected.name}` : selected.name}</p>
             {selectedClient && (
               <Link href={`/bpo/reports?clientId=${encodeURIComponent(selectedClient)}`} className="mt-2 inline-block font-medium underline">
                 Ver gráfico ao vivo
@@ -265,16 +274,20 @@ export default function CashFlow() {
             )}
           </div>
           <div className="flex gap-3">
-            <Select value={selectedClient} onValueChange={setSelectedClient}>
-              <SelectTrigger className="w-48 bg-cream border-gold/20">
-                <SelectValue placeholder="Selecione o cliente" />
-              </SelectTrigger>
-              <SelectContent>
-                {clients.map(client => (
-                  <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {hasClients && (
+              <Select value={selectedClient} onValueChange={setChosenClient}>
+                <SelectTrigger aria-label="Empresa ou cliente" className="w-48 bg-cream border-gold/20">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {available.map(client => (
+                    <SelectItem key={client.id} value={client.id}>
+                      {client.isOwnCompany ? "Minha empresa" : client.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
               <SelectTrigger className="w-32 bg-cream border-gold/20">
                 <Calendar className="w-4 h-4 mr-2" />
@@ -289,7 +302,8 @@ export default function CashFlow() {
           </div>
         </div>
 
-        {isLoading && (
+        {cashFlow.isError && <p role="alert" className="mb-4">Não foi possível carregar as movimentações.</p>}
+        {(isLoading || cashFlow.isFetching) && (
           <div className="flex items-center justify-center gap-2 text-charcoal-light mb-4">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span className="text-sm">Carregando dados...</span>
@@ -518,7 +532,7 @@ export default function CashFlow() {
             Exportar Relatório
           </Button>
           {canEdit && (<Button
-            onClick={() => setIsAddMovementDialogOpen(true)}
+            onClick={() => { resetForm(); setIsAddMovementDialogOpen(true); }}
             className="bg-gold hover:bg-gold-light text-emerald-dark font-semibold"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -531,7 +545,7 @@ export default function CashFlow() {
           <DialogContent className="sm:max-w-[600px] bg-ivory border-gold/30">
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Nova Movimentação
+                {editingMovementId ? "Editar movimentação" : "Nova movimentação"}
               </DialogTitle>
               <DialogDescription className="text-charcoal-light">
                 Adicione uma nova movimentação ao fluxo de caixa
@@ -646,11 +660,11 @@ export default function CashFlow() {
                 Cancelar
               </Button>
               <Button
-                onClick={handleAddMovement}
+                onClick={handleSaveMovement}
                 className="bg-gold hover:bg-gold-light text-emerald-dark"
                 disabled={isLoading}
               >
-                {isLoading ? "Adicionando..." : "Adicionar"}
+                {isLoading ? "Salvando…" : editingMovementId ? "Salvar alterações" : "Adicionar"}
               </Button>
             </DialogFooter>
           </DialogContent>
