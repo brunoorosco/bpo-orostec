@@ -1,7 +1,9 @@
 import type { AccessType } from "@/contexts/AccessTypeContext";
 
 export function getRedirectPath(userRole: string | undefined, accessType?: AccessType): string {
-  if (userRole?.toUpperCase() === "SUPER_ADMIN") return "/bpo/admin";
+  const role = userRole?.toUpperCase();
+  if (role === "SUPER_ADMIN") return "/bpo/admin";
+  if (role === "ADMIN") return "/bpo/clients";
   return accessType === "investimentos" ? "/dashboard" : "/bpo/dashboard";
 }
 

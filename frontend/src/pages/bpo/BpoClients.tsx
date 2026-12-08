@@ -313,6 +313,13 @@ export default function BpoClients() {
           </Button>)}
         </div>
 
+        {!canEdit && (
+          <p className="mb-6 rounded border border-gold/20 bg-cream p-4 text-sm text-charcoal">
+            Seu perfil é de consulta. Se você contratou a plataforma e precisa cadastrar seus próprios clientes,
+            peça ao super-admin para liberar o perfil Administrador do espaço para sua conta.
+          </p>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card className="luxury-card bg-ivory border-gold/20">
