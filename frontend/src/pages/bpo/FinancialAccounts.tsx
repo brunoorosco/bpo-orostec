@@ -1,3 +1,4 @@
+import ClientSelect from "@/components/ClientSelect";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Plus } from "lucide-react";
@@ -128,12 +129,10 @@ export default function FinancialAccounts() {
               ))}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm font-medium">Cliente
-                <select aria-label="Cliente" className={field} value={clientId} onChange={event => setClientId(event.target.value)}>
-                  <option value="">Todos os clientes</option>
-                  {clients.data?.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
-                </select>
-              </label>
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor="account-client-filter" className="text-sm font-medium">Cliente</label>
+                <ClientSelect id="account-client-filter" clients={clients.data ?? []} value={clientId} onValueChange={setClientId} includeAll />
+              </div>
               <label className="text-sm font-medium">Situação
                 <select aria-label="Situação" className={field} value={status} onChange={event => setStatus(event.target.value)}>
                   {statuses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -191,12 +190,13 @@ export default function FinancialAccounts() {
               <form className="space-y-4" onSubmit={submit}>
                 {(editor.kind === "edit" || editor.kind === "create") && (
                   <>
-                    {editor.kind === "create" && <label className="block text-sm font-medium">Cliente
-                      <select aria-label="Cliente" name="clientId" className={field} defaultValue={clientId} required>
-                        <option value="">Selecione o cliente</option>
-                        {clients.data?.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
-                      </select>
-                    </label>}
+                    {editor.kind === "create" && (
+                      <div className="min-w-0 space-y-1.5">
+                        <label htmlFor="account-client" className="text-sm font-medium">Cliente</label>
+                        <ClientSelect id="account-client" name="clientId" clients={clients.data ?? []}
+                          defaultValue={clientId} placeholder="Selecione o cliente" required />
+                      </div>
+                    )}
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="text-sm font-medium">Tipo
                         <select aria-label="Tipo" name="type" className={field} defaultValue={editedAccount?.type ?? (type === "ENTRADA" ? "ENTRADA" : "SAIDA")}>
