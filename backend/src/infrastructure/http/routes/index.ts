@@ -1,3 +1,4 @@
+import { financialAccountRoutes } from './financialAccount.routes';
 import { Router } from 'express';
 import { authRoutes } from './auth.routes';
 import { clientRoutes } from './client.routes';
@@ -25,6 +26,7 @@ router.use('/auth', authRoutes);
 router.use('/clients', clientRoutes);
 router.use('/reconciliations', reconciliationRoutes);
 router.use('/cashflow', cashflowRoutes);
+router.use('/financial-accounts', financialAccountRoutes);
 router.use('/plans', planRouter);
 router.use('/users', userRouter);
 router.use('/reports', reportRoutes);

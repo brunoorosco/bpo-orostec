@@ -39,6 +39,7 @@ import BpoClients from "./pages/bpo/BpoClients";
 import Reconciliation from "./pages/bpo/Reconciliation";
 import ReconciliationDetail from "./pages/bpo/ReconciliationDetail";
 import CashFlow from "./pages/bpo/CashFlow";
+import FinancialAccounts from "./pages/bpo/FinancialAccounts";
 import BpoPlans from "./pages/bpo/Plans";
 import BpoUsers from "./pages/bpo/Users";
 
@@ -170,6 +171,9 @@ function Router() {
       </Route>
       <Route path="/bpo/reconciliation/:id">
         {() => <ProtectedRoute component={ReconciliationDetail} />}
+      </Route>
+      <Route path="/bpo/contas">
+        {() => <ProtectedRoute component={FinancialAccounts} />}
       </Route>
       <Route path="/bpo/cashflow">
         {() => <ProtectedRoute component={CashFlow} />}

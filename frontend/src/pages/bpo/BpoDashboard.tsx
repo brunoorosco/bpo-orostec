@@ -1,3 +1,4 @@
+import { dueRanges, isInDueRange, todayInBrazil, useFinancialAccounts } from "@/lib/financial-accounts";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FileText, Users, Wallet,
@@ -53,6 +54,9 @@ function LoadIssue({ loading, onRetry }: { loading: boolean; onRetry?: () => voi
 
 export default function BpoDashboard() {
   const { user } = useAuth();
+  const financialAccounts = useFinancialAccounts(user?.email);
+  const brazilDate = todayInBrazil();
+  const financialAgenda = financialAccounts.data ?? [];
   const clientsQuery = useQuery({
     queryKey: ["bpo-home", user?.email, "clients"],
     queryFn: async ({ signal }) => (await api.get<Client[]>("/clients", { signal })).data,
@@ -118,6 +122,34 @@ export default function BpoDashboard() {
               </div>
             ))}
           </dl>
+        </section>
+
+        <section aria-labelledby="financial-agenda-title" className="space-y-3 rounded-2xl border bg-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="financial-agenda-title" className="text-lg font-semibold">Agenda financeira</h2>
+            <Button asChild variant="outline" size="sm"><Link href="/bpo/contas">Ver contas <ArrowRight aria-hidden="true" className="size-4" /></Link></Button>
+          </div>
+          {financialAccounts.isPending && <p role="status" className="text-sm text-muted-foreground">Carregando vencimentos…</p>}
+          {financialAccounts.isError && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert" className="text-sm text-muted-foreground">Não foi possível carregar os vencimentos.</p>
+              <Button variant="outline" size="sm" onClick={() => void financialAccounts.refetch()}>Tentar novamente</Button>
+            </div>
+          )}
+          {financialAccounts.data && (
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {dueRanges.map(({ value, label }) => (
+                <li key={value}>
+                  <Link href={`/bpo/contas?status=${value}`} className={`flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-3 text-sm hover:bg-muted ${focus}`}>
+                    <span>{label}</span>
+                    <span className={`font-semibold tabular-nums ${value === "overdue" ? "text-finance-outflow" : ""}`}>
+                      {financialAgenda.filter(account => isInDueRange(account, value, brazilDate)).length}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <div className="grid items-start gap-5 lg:grid-cols-[1.2fr_1fr]">

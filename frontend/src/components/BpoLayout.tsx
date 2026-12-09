@@ -1,3 +1,4 @@
+import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -43,6 +44,7 @@ const bpoMenuItems = [
     label: "Conciliação Bancária",
     path: "/bpo/reconciliation",
   },
+  { icon: CalendarDays, label: "Contas a pagar e receber", path: "/bpo/contas" },
   { icon: DollarSign, label: "Fluxo de Caixa", path: "/bpo/cashflow" },
   { icon: FileText, label: "Relatórios", path: "/bpo/reports" },
 ];

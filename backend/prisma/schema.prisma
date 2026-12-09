@@ -68,6 +68,7 @@ model Client {
   members          User[]             @relation("ClientAccess")
   reconciliations  Reconciliation[]
   cashFlows        CashFlowMovement[]
+  financialAccounts FinancialAccount[]
 
   @@unique([responsibleId, cnpj, isOwnCompany])
   @@map("clients")
@@ -183,7 +184,29 @@ model CashFlowMovement {
   // Relações
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
+  financialAccountId String? @unique
+  financialAccount FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Cascade)
+
   @@map("cash_flow_movements")
+}
+
+model FinancialAccount {
+  id          String           @id @default(uuid())
+  clientId    String
+  type        MovementType
+  description String
+  amount      Decimal          @db.Decimal(15, 2)
+  dueDate     DateTime         @db.Date
+  settledOn   DateTime?        @db.Date
+  category    String?
+  version     Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  client      Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  movement    CashFlowMovement?
+
+  @@index([clientId, settledOn, dueDate])
+  @@map("financial_accounts")
 }
 
 enum MovementType {

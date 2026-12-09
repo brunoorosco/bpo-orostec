@@ -1,3 +1,4 @@
+import { formatAccountDate } from "@/lib/financial-accounts";
 import { balanceTextColor } from "@/lib/finance-colors";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -46,7 +47,8 @@ function buildMonthlyData(movements: CashFlowMovement[]): MonthlyData[] {
 
   for (const m of movements) {
     const date = new Date(m.date);
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    const key = m.financialAccountId ? m.date.slice(0, 7)
+      : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
     const entry = map.get(key) || { entradas: 0, saidas: 0 };
 
     if (m.type === "ENTRADA") {
@@ -476,7 +478,7 @@ export default function CashFlow() {
                             </Badge>
                           )}
                           <span className="text-xs text-charcoal-light">
-                            {new Date(transaction.date).toLocaleDateString('pt-BR')}
+                            {transaction.financialAccountId ? formatAccountDate(transaction.date) : new Date(transaction.date).toLocaleDateString('pt-BR')}
                           </span>
                         </div>
                       </div>
@@ -711,7 +713,7 @@ export default function CashFlow() {
                   <div>
                     <p className="text-xs text-charcoal-light">Data</p>
                     <p className="font-semibold text-charcoal">
-                      {new Date(selectedMovement.date).toLocaleDateString('pt-BR')}
+                      {selectedMovement.financialAccountId ? formatAccountDate(selectedMovement.date) : new Date(selectedMovement.date).toLocaleDateString('pt-BR')}
                     </p>
                   </div>
                   <div>
@@ -722,8 +724,11 @@ export default function CashFlow() {
                   </div>
                 </div>
 
+                {selectedMovement.financialAccountId && (
+                  <Link href="/bpo/contas?status=settled" className="inline-block text-sm font-medium underline underline-offset-4">Ver contas baixadas</Link>
+                )}
                 <div className="flex gap-2 pt-4 border-t border-gold/20">
-                  {canEdit && (<Button
+                  {canEdit && !selectedMovement.financialAccountId && (<Button
                     variant="outline"
                     className="flex-1 border-gold/30 hover:bg-gold/10"
                     onClick={goToEdit}
@@ -731,7 +736,7 @@ export default function CashFlow() {
                     <Edit className="w-4 h-4 mr-2" />
                     Editar
                   </Button>)}
-                  {canEdit && (<Button
+                  {canEdit && !selectedMovement.financialAccountId && (<Button
                     variant="outline"
                     className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
                     onClick={() => { setIsDetailsDialogOpen(false); confirmDelete(selectedMovement); }}
@@ -771,7 +776,7 @@ export default function CashFlow() {
                         {selectedMovement.type === "ENTRADA" ? "+" : "-"}R$ {selectedMovement.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </p>
                       <p className="text-xs text-charcoal-light mt-1">
-                        {new Date(selectedMovement.date).toLocaleDateString('pt-BR')}
+                        {selectedMovement.financialAccountId ? formatAccountDate(selectedMovement.date) : new Date(selectedMovement.date).toLocaleDateString('pt-BR')}
                       </p>
                     </div>
                     <p className="mt-4 text-sm font-semibold text-red-600">
