@@ -1,3 +1,4 @@
+import ClientSelect from "@/components/ClientSelect";
 import { balanceTextColor } from "@/lib/finance-colors";
 import { useState } from "react";
 import { useSearch } from "wouter";
@@ -108,12 +109,7 @@ export default function Reports() {
           <div className="flex flex-wrap gap-4">
             {hasClients && <div className="w-full sm:w-72 space-y-2">
               <Label htmlFor="report-client">Empresa ou cliente</Label>
-              <Select value={clientId} onValueChange={setSelectedClient}>
-                <SelectTrigger id="report-client"><SelectValue placeholder="Selecione uma empresa ou cliente" /></SelectTrigger>
-                <SelectContent>
-                  {available.map(client => <SelectItem key={client.id} value={client.id}>{client.isOwnCompany ? "Minha empresa" : client.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <ClientSelect id="report-client" clients={available} value={clientId} onValueChange={setSelectedClient} />
             </div>}
             <div className="w-full sm:w-56 space-y-2">
               <Label htmlFor="report-period">Período</Label>

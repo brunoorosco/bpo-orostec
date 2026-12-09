@@ -1,3 +1,4 @@
+import ClientSelect from "@/components/ClientSelect";
 import { formatAccountDate } from "@/lib/financial-accounts";
 import { balanceTextColor } from "@/lib/finance-colors";
 import { Link } from "wouter";
@@ -265,31 +266,26 @@ export default function CashFlow() {
     <BpoLayout>
       <div className="max-w-7xl mx-auto">
         <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-3xl md:text-4xl font-bold text-charcoal mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
               Fluxo de Caixa
             </h1>
-            <p className="text-charcoal-light">{selected.isOwnCompany ? `Minha empresa · ${selected.name}` : selected.name}</p>
+            <p className="break-words text-charcoal-light">{selected.isOwnCompany ? `Minha empresa · ${selected.name}` : selected.name}</p>
             {selectedClient && (
               <Link href={`/bpo/reports?clientId=${encodeURIComponent(selectedClient)}`} className="mt-2 inline-block font-medium underline">
                 Ver gráfico ao vivo
               </Link>
             )}
           </div>
-          <div className="flex gap-3">
+          <div className="flex min-w-0 flex-wrap gap-3">
             {hasClients && (
-              <Select value={selectedClient} onValueChange={setChosenClient}>
-                <SelectTrigger aria-label="Empresa ou cliente" className="w-48 bg-cream border-gold/20">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {available.map(client => (
-                    <SelectItem key={client.id} value={client.id}>
-                      {client.isOwnCompany ? "Minha empresa" : client.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ClientSelect
+                clients={available}
+                value={selectedClient}
+                onValueChange={setChosenClient}
+                label="Empresa ou cliente"
+                className="w-64 bg-cream border-gold/20"
+              />
             )}
             <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
               <SelectTrigger className="w-32 bg-cream border-gold/20">
