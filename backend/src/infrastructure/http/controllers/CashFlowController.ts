@@ -141,11 +141,15 @@ export class CashFlowController {
 
     const existing = await prisma.cashFlowMovement.findFirst({
       where: { id, ...userScope },
-      select: { clientId: true },
+      select: { clientId: true, financialAccountId: true },
     });
 
     if (!existing) {
       throw new AppError('Movimentação não encontrada', 404);
+    }
+
+    if (existing.financialAccountId) {
+      throw new AppError('Edite ou estorne a baixa em Contas a pagar e receber.', 409);
     }
 
     const movement = await prisma.cashFlowMovement.update({
@@ -174,11 +178,15 @@ export class CashFlowController {
 
     const movement = await prisma.cashFlowMovement.findFirst({
       where: { id, ...userScope },
-      select: { clientId: true },
+      select: { clientId: true, financialAccountId: true },
     });
 
     if (!movement) {
       throw new AppError('Movimentação não encontrada', 404);
+    }
+
+    if (movement.financialAccountId) {
+      throw new AppError('Estorne a baixa em Contas a pagar e receber.', 409);
     }
 
     await prisma.cashFlowMovement.delete({

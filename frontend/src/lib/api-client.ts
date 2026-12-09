@@ -286,6 +286,7 @@ export const reconciliationsAPI = {
 // ============================================
 
 export interface CashFlowMovement {
+  financialAccountId?: string | null;
   id: string;
   clientId: string;
   type: 'ENTRADA' | 'SAIDA';
