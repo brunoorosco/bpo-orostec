@@ -6,7 +6,7 @@ const saasRoutes = Router();
 const saasController = new SaasController();
 
 // Public routes
-saasRoutes.get('/plans', (req, res) => saasController.listPlans(req, res));
+saasRoutes.get(['/public/plans', '/plans'], (req, res) => saasController.listPlans(req, res));
 saasRoutes.post('/webhook', (req, res) => saasController.webhook(req, res));
 
 // Authenticated user routes

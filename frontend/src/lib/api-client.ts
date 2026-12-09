@@ -95,8 +95,12 @@ export interface SaasPlan {
   features: string[];
 }
 
-export async function listSaasPlans() {
-  return (await api.get<SaasPlan[]>('/saas/plans')).data;
+export async function listSaasPlans({ signal }: { signal?: AbortSignal } = {}) {
+  const response = await axios.get<SaasPlan[]>('/saas/public/plans', {
+    baseURL: API_URL,
+    signal,
+  });
+  return response.data;
 }
 
 export interface GoogleLoginDTO {
