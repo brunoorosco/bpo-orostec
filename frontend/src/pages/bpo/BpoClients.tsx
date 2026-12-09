@@ -306,7 +306,7 @@ export default function BpoClients() {
           </h1>
           {canEdit && (<Button
             onClick={openCreateDialog} 
-            className="bg-gradient-to-r from-gold to-gold-dark text-white hover:from-gold-dark hover:to-gold transition-all duration-300 shadow-lg hover:shadow-xl"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-300 shadow-lg hover:shadow-xl"
           >
             <Plus className="w-4 h-4 mr-2" />
             Novo Cliente
@@ -547,7 +547,7 @@ export default function BpoClients() {
               <Button 
                 onClick={isEditDialogOpen ? handleUpdate : handleCreate} 
                 disabled={submitting}
-                className="bg-gradient-to-r from-gold to-gold-dark text-white hover:from-gold-dark hover:to-gold transition-all duration-300"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-300"
               >
                 {submitting ? 'Salvando...' : 'Salvar'}
               </Button>

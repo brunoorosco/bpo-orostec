@@ -116,7 +116,7 @@ export class ReportController {
     let y = 50;
 
     doc.font('Helvetica-Bold', 20)
-      .fillColor('#1a1a2e')
+      .fillColor('#34344e')
       .text('Orostec Capital', leftMargin, y, { align: 'center' })
       .moveDown(0.3);
 
@@ -128,14 +128,14 @@ export class ReportController {
     y = doc.y + 25;
 
     doc.font('Helvetica-Bold', 18)
-      .fillColor('#1a1a2e')
+      .fillColor('#34344e')
       .text('Demonstrativo de Fluxo de Caixa', leftMargin, y, { align: 'center' });
 
     y = doc.y + 15;
 
     doc.moveTo(leftMargin, y)
       .lineTo(leftMargin + pageWidth, y)
-      .strokeColor('#D4AF37')
+      .strokeColor('#89a7b1')
       .stroke();
 
     y = doc.y + 20;
@@ -170,7 +170,7 @@ export class ReportController {
     y = doc.y + 25;
 
     doc.roundedRect(leftMargin, y, pageWidth, 70, 4)
-      .fillColor('#f8f6f0')
+      .fillColor('#f2f6f4')
       .fill();
 
     const cardW = (pageWidth - 30) / 3;
@@ -194,7 +194,7 @@ export class ReportController {
     // Add a subtle border around the summary card
     doc.roundedRect(leftMargin, y, pageWidth, 70, 4)
       .lineWidth(1)
-      .strokeColor('#D4AF37')
+      .strokeColor('#89a7b1')
       .stroke();
 
     y += 82;
@@ -204,7 +204,7 @@ export class ReportController {
 
     if (series.length > 0) {
       doc.font('Helvetica-Bold', 13)
-        .fillColor('#1a1a2e')
+        .fillColor('#34344e')
         .text('Evolução Mensal', leftMargin, y);
 
       y = doc.y + 10;
@@ -213,7 +213,7 @@ export class ReportController {
       const colX = [leftMargin, leftMargin + 180, leftMargin + 270, leftMargin + pageWidth - 80];
 
       function monthlyHeader(top: number) {
-        doc.roundedRect(leftMargin, top, pageWidth, 18, 3).fillColor('#1a1a2e').fill();
+        doc.roundedRect(leftMargin, top, pageWidth, 18, 3).fillColor('#34344e').fill();
         doc.font('Helvetica-Bold', 9).fillColor('#fff');
         ['Mês', 'Entradas', 'Saídas', 'Saldo'].forEach((title, index) => {
           doc.text(title, colX[index] + 8, top + 4);
@@ -233,7 +233,7 @@ export class ReportController {
         const monthLabel = monthName.format(new Date(`${data.period}-01`));
         const isEven = index % 2 === 0;
         if (isEven) {
-          doc.rect(leftMargin, y, pageWidth, 18).fillColor('#f8f6f0').fill();
+          doc.rect(leftMargin, y, pageWidth, 18).fillColor('#f2f6f4').fill();
         }
 
         doc.rect(leftMargin, y, pageWidth, 18).lineWidth(0.5).strokeColor('#e5e5e5').stroke();
@@ -260,7 +260,7 @@ export class ReportController {
       }
 
       doc.font('Helvetica-Bold', 13)
-        .fillColor('#1a1a2e')
+        .fillColor('#34344e')
         .text('Movimentações Detalhadas', leftMargin, y);
 
       y = doc.y + 10;
@@ -268,7 +268,7 @@ export class ReportController {
       const detColX = [leftMargin, leftMargin + 70, leftMargin + 220, leftMargin + pageWidth - 100];
 
       doc.roundedRect(leftMargin, y, pageWidth, 18, 3)
-        .fillColor('#1a1a2e')
+        .fillColor('#34344e')
         .fill();
 
       doc.font('Helvetica-Bold', 9).fillColor('#fff');
@@ -285,7 +285,7 @@ export class ReportController {
           y = 50;
 
           doc.roundedRect(leftMargin, y, pageWidth, 18, 3)
-            .fillColor('#1a1a2e')
+            .fillColor('#34344e')
             .fill();
 
           doc.font('Helvetica-Bold', 9).fillColor('#fff');
@@ -299,7 +299,7 @@ export class ReportController {
 
         const isEven = index % 2 === 0;
         if (isEven) {
-          doc.rect(leftMargin, y, pageWidth, 18).fillColor('#f8f6f0').fill();
+          doc.rect(leftMargin, y, pageWidth, 18).fillColor('#f2f6f4').fill();
         }
 
         doc.rect(leftMargin, y, pageWidth, 18).lineWidth(0.5).strokeColor('#e5e5e5').stroke();
@@ -327,7 +327,7 @@ export class ReportController {
 
     doc.moveTo(leftMargin, footerY)
       .lineTo(leftMargin + pageWidth, footerY)
-      .strokeColor('#D4AF37')
+      .strokeColor('#89a7b1')
       .stroke();
 
     doc.font('Helvetica', 8)

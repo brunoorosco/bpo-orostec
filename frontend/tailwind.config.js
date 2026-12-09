@@ -13,93 +13,85 @@ export default {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
-        // Art Deco Luxury Colors
         gold: {
-          DEFAULT: '#D4AF37',
-          light: '#F4E4B3',
-          dark: '#B8941F',
+          DEFAULT: 'rgb(var(--gold) / <alpha-value>)',
+          light: 'rgb(var(--gold-light) / <alpha-value>)',
+          dark: 'rgb(var(--gold-dark) / <alpha-value>)',
         },
         emerald: {
-          DEFAULT: '#1B4D3E',
-          dark: '#0F2922',
-          light: '#2D6B5A',
+          DEFAULT: 'rgb(var(--emerald) / <alpha-value>)',
+          dark: 'rgb(var(--emerald-dark) / <alpha-value>)',
+          light: 'rgb(var(--emerald-light) / <alpha-value>)',
         },
         charcoal: {
-          DEFAULT: '#1C1C1C',
-          light: '#2A2A2A',
+          DEFAULT: 'rgb(var(--palette-5) / <alpha-value>)',
+          light: 'rgb(var(--palette-4) / <alpha-value>)',
         },
-        ivory: '#FFFEF7',
-        cream: '#F5F2E8',
-        bronze: '#CD7F32',
-        
-        // Shadcn/UI colors
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
+        ivory: 'rgb(var(--ivory) / <alpha-value>)',
+        cream: 'rgb(var(--cream) / <alpha-value>)',
+        bronze: 'rgb(var(--palette-3) / <alpha-value>)',
+        background: 'rgb(var(--background) / <alpha-value>)',
+        foreground: 'rgb(var(--foreground) / <alpha-value>)',
         card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))'
+          DEFAULT: 'rgb(var(--card) / <alpha-value>)',
+          foreground: 'rgb(var(--card-foreground) / <alpha-value>)'
         },
         popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))'
+          DEFAULT: 'rgb(var(--popover) / <alpha-value>)',
+          foreground: 'rgb(var(--popover-foreground) / <alpha-value>)'
         },
         primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))'
+          DEFAULT: 'rgb(var(--primary) / <alpha-value>)',
+          foreground: 'rgb(var(--primary-foreground) / <alpha-value>)'
         },
         secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))'
+          DEFAULT: 'rgb(var(--secondary) / <alpha-value>)',
+          foreground: 'rgb(var(--secondary-foreground) / <alpha-value>)'
         },
         muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))'
+          DEFAULT: 'rgb(var(--muted) / <alpha-value>)',
+          foreground: 'rgb(var(--muted-foreground) / <alpha-value>)'
         },
         accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))'
+          DEFAULT: 'rgb(var(--accent) / <alpha-value>)',
+          foreground: 'rgb(var(--accent-foreground) / <alpha-value>)'
         },
         destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))'
+          DEFAULT: 'rgb(var(--destructive) / <alpha-value>)',
+          foreground: 'rgb(var(--destructive-foreground) / <alpha-value>)'
         },
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
+        border: 'rgb(var(--border) / <alpha-value>)',
+        input: 'rgb(var(--input) / <alpha-value>)',
+        ring: 'rgb(var(--ring) / <alpha-value>)',
         chart: {
-          '1': 'hsl(var(--chart-1))',
-          '2': 'hsl(var(--chart-2))',
-          '3': 'hsl(var(--chart-3))',
-          '4': 'hsl(var(--chart-4))',
-          '5': 'hsl(var(--chart-5))'
+          '1': 'rgb(var(--chart-1) / <alpha-value>)',
+          '2': 'rgb(var(--chart-2) / <alpha-value>)',
+          '3': 'rgb(var(--chart-3) / <alpha-value>)',
+          '4': 'rgb(var(--chart-4) / <alpha-value>)',
+          '5': 'rgb(var(--chart-5) / <alpha-value>)'
         },
         sidebar: {
-          DEFAULT: 'hsl(var(--sidebar-background))',
-          foreground: 'hsl(var(--sidebar-foreground))',
-          primary: 'hsl(var(--sidebar-primary))',
-          'primary-foreground': 'hsl(var(--sidebar-primary-foreground))',
-          accent: 'hsl(var(--sidebar-accent))',
-          'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
-          border: 'hsl(var(--sidebar-border))',
-          ring: 'hsl(var(--sidebar-ring))'
+          DEFAULT: 'rgb(var(--sidebar-background) / <alpha-value>)',
+          foreground: 'rgb(var(--sidebar-foreground) / <alpha-value>)',
+          primary: 'rgb(var(--sidebar-primary) / <alpha-value>)',
+          'primary-foreground': 'rgb(var(--sidebar-primary-foreground) / <alpha-value>)',
+          accent: 'rgb(var(--sidebar-accent) / <alpha-value>)',
+          'accent-foreground': 'rgb(var(--sidebar-accent-foreground) / <alpha-value>)',
+          border: 'rgb(var(--sidebar-border) / <alpha-value>)',
+          ring: 'rgb(var(--sidebar-ring) / <alpha-value>)'
         },
-        // Custom colors for Orostec Capital
-        'emerald': {
-          DEFAULT: '#2D5F4C',
-          light: '#3A7A5F',
-          dark: '#1E3D2F'
+      },
+      textColor: {
+        gold: {
+          DEFAULT: 'rgb(var(--highlight-text) / <alpha-value>)',
+          light: 'rgb(var(--highlight-text) / <alpha-value>)',
         },
-        'gold': {
-          DEFAULT: '#D4AF37',
-          light: '#F4D471',
-          dark: '#B8941F'
+        charcoal: {
+          DEFAULT: 'rgb(var(--charcoal) / <alpha-value>)',
+          light: 'rgb(var(--charcoal-light) / <alpha-value>)',
         },
-        'charcoal': {
-          DEFAULT: '#2C2C2C',
-          light: '#4A4A4A'
-        },
-        'ivory': '#F8F6F0',
-        'cream': '#FFF9E6'
+        cream: 'rgb(var(--surface-light) / <alpha-value>)',
+        emerald: { DEFAULT: 'rgb(var(--action-text) / <alpha-value>)' },
       },
       keyframes: {
         'accordion-down': {

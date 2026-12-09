@@ -24,10 +24,10 @@ interface RecommendedPortfolio {
 
 // Carteira atual do usuário
 const currentPortfolio: PortfolioAsset[] = [
-  { type: "Ações Nacionais", percentage: 35, value: 65625, color: "#1B4D3E" },
-  { type: "Renda Fixa", percentage: 40, value: 75000, color: "#D4AF37" },
-  { type: "Fundos Imobiliários", percentage: 15, value: 28125, color: "#B8941F" },
-  { type: "Criptomoedas", percentage: 10, value: 18750, color: "#2D6B5A" }
+  { type: "Ações Nacionais", percentage: 35, value: 65625, color: "rgb(var(--chart-1))" },
+  { type: "Renda Fixa", percentage: 40, value: 75000, color: "rgb(var(--chart-2))" },
+  { type: "Fundos Imobiliários", percentage: 15, value: 28125, color: "rgb(var(--chart-3))" },
+  { type: "Criptomoedas", percentage: 10, value: 18750, color: "rgb(var(--chart-4))" }
 ];
 
 // Carteiras recomendadas
@@ -40,10 +40,10 @@ const recommendedPortfolios: RecommendedPortfolio[] = [
     expectedReturn: "8-12% ao ano",
     risk: "Baixo",
     allocation: [
-      { type: "Renda Fixa (CDB, Tesouro)", percentage: 70, value: 131250, color: "#1B4D3E" },
-      { type: "Fundos DI", percentage: 15, value: 28125, color: "#D4AF37" },
-      { type: "Fundos Imobiliários", percentage: 10, value: 18750, color: "#B8941F" },
-      { type: "Ações Blue Chip", percentage: 5, value: 9375, color: "#2D6B5A" }
+      { type: "Renda Fixa (CDB, Tesouro)", percentage: 70, value: 131250, color: "rgb(var(--chart-1))" },
+      { type: "Fundos DI", percentage: 15, value: 28125, color: "rgb(var(--chart-2))" },
+      { type: "Fundos Imobiliários", percentage: 10, value: 18750, color: "rgb(var(--chart-3))" },
+      { type: "Ações Blue Chip", percentage: 5, value: 9375, color: "rgb(var(--chart-4))" }
     ]
   },
   {
@@ -54,10 +54,10 @@ const recommendedPortfolios: RecommendedPortfolio[] = [
     expectedReturn: "12-18% ao ano",
     risk: "Médio",
     allocation: [
-      { type: "Renda Fixa", percentage: 40, value: 75000, color: "#1B4D3E" },
-      { type: "Ações Nacionais", percentage: 30, value: 56250, color: "#D4AF37" },
-      { type: "Fundos Imobiliários", percentage: 20, value: 37500, color: "#B8941F" },
-      { type: "Fundos Multimercado", percentage: 10, value: 18750, color: "#2D6B5A" }
+      { type: "Renda Fixa", percentage: 40, value: 75000, color: "rgb(var(--chart-1))" },
+      { type: "Ações Nacionais", percentage: 30, value: 56250, color: "rgb(var(--chart-2))" },
+      { type: "Fundos Imobiliários", percentage: 20, value: 37500, color: "rgb(var(--chart-3))" },
+      { type: "Fundos Multimercado", percentage: 10, value: 18750, color: "rgb(var(--chart-4))" }
     ]
   },
   {
@@ -68,11 +68,11 @@ const recommendedPortfolios: RecommendedPortfolio[] = [
     expectedReturn: "18-25% ao ano",
     risk: "Alto",
     allocation: [
-      { type: "Ações Nacionais", percentage: 40, value: 75000, color: "#1B4D3E" },
-      { type: "Ações Internacionais", percentage: 25, value: 46875, color: "#D4AF37" },
-      { type: "Fundos Multimercado", percentage: 15, value: 28125, color: "#B8941F" },
-      { type: "Renda Fixa", percentage: 10, value: 18750, color: "#2D6B5A" },
-      { type: "Criptomoedas", percentage: 10, value: 18750, color: "#CD7F32" }
+      { type: "Ações Nacionais", percentage: 40, value: 75000, color: "rgb(var(--chart-1))" },
+      { type: "Ações Internacionais", percentage: 25, value: 46875, color: "rgb(var(--chart-2))" },
+      { type: "Fundos Multimercado", percentage: 15, value: 28125, color: "rgb(var(--chart-3))" },
+      { type: "Renda Fixa", percentage: 10, value: 18750, color: "rgb(var(--chart-4))" },
+      { type: "Criptomoedas", percentage: 10, value: 18750, color: "rgb(var(--chart-5))" }
     ]
   }
 ];
