@@ -1,255 +1,160 @@
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, BarChart3, Check, ClipboardCheck, Users, Wallet } from "lucide-react";
 import { Link } from "wouter";
-import { TrendingUp, Shield, Zap, BarChart3, Lock, Globe, ArrowRight, ChevronDown } from "lucide-react";
-import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+
+const features = [
+  { icon: Users, title: "Carteira de clientes", description: "Reúna cadastros, planos e mensalidades em um só lugar para consultar a carteira sem procurar em várias planilhas." },
+  { icon: ClipboardCheck, title: "Conciliação bancária", description: "Confira as movimentações, registre divergências e acompanhe o status e o prazo de cada conciliação." },
+  { icon: Wallet, title: "Fluxo de caixa", description: "Registre entradas e saídas e acompanhe o saldo por período, tanto da sua empresa quanto dos clientes atendidos." },
+  { icon: BarChart3, title: "Relatórios financeiros", description: "Veja a evolução do caixa e exporte demonstrativos em PDF para compartilhar os resultados." },
+];
+
+const routine = [
+  { title: "Saiba o que precisa de atenção", description: "Veja as conciliações em aberto e organize o trabalho pelos prazos mais próximos." },
+  { title: "Confira os lançamentos", description: "Compare as movimentações com o extrato e registre o que precisa ser ajustado." },
+  { title: "Acompanhe o resultado", description: "Consulte o saldo e use os relatórios para explicar as entradas e saídas do período." },
+];
+
+const contentWidth = "mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12";
+const sectionTitle = "font-serif text-3xl font-semibold leading-tight tracking-tight sm:text-4xl";
+const textLink = "rounded text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function ProductExample() {
+  return (
+    <figure className="min-w-0 rounded-[2rem] border bg-muted/70 p-3 sm:p-6 lg:p-8">
+      <div className="rounded-2xl border bg-card p-4 shadow-lg shadow-black/5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+          <h2 className="font-semibold">Fluxo de caixa</h2>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">Exemplo ilustrativo</span>
+        </div>
+        <div className="py-5">
+          <p className="text-sm text-muted-foreground">Saldo do período</p>
+          <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">R$ 8.400,00</p>
+        </div>
+        <dl className="grid grid-cols-2 gap-2 sm:gap-3">
+          <div className="min-w-0 rounded-xl bg-muted p-2.5 sm:p-3">
+            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><ArrowDownLeft aria-hidden="true" className="size-4 shrink-0" /> Entradas</dt>
+            <dd className="mt-1 text-sm font-semibold tabular-nums sm:text-base">R$ 24.600,00</dd>
+          </div>
+          <div className="min-w-0 rounded-xl bg-muted p-2.5 sm:p-3">
+            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><ArrowUpRight aria-hidden="true" className="size-4 shrink-0" /> Saídas</dt>
+            <dd className="mt-1 text-sm font-semibold tabular-nums sm:text-base">R$ 16.200,00</dd>
+          </div>
+        </dl>
+        <div className="mt-5 flex items-center gap-3 border-t pt-4">
+          <ClipboardCheck aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+          <p className="text-sm font-medium">Conciliações em aberto</p>
+          <span className="ml-auto rounded-lg bg-muted px-2 py-1 text-sm font-semibold tabular-nums">3</span>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
 export default function LandingPage() {
   const { isAuthenticated } = useAuth();
+  const primaryHref = isAuthenticated ? "/bpo" : "/register";
+  const primaryLabel = isAuthenticated ? "Acessar painel" : "Experimentar grátis";
+
   return (
-    <div className="min-h-screen bg-ivory deco-pattern">
-      {/* Header */}
-      <header className="sticky top-0 z-50 backdrop-blur-md bg-emerald-dark/90 border-b-2 border-gold">
-        <div className="container mx-auto px-4 md:px-6 py-3 md:py-4 flex justify-between items-center">
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="text-xl md:text-3xl font-bold text-gold-light"
-            style={{ fontFamily: "'Playfair Display', serif" }}
-          >
-            Orostec Capital
-          </motion.div>
-          <nav className="flex gap-3 md:gap-8 items-center">
-            <a href="#features" className="hidden md:block text-cream hover:text-gold transition-colors duration-300 font-medium">
-              Vantagens
-            </a>
-            <Link href="/pricing" className="hidden sm:block">
-              <a className="text-cream hover:text-gold transition-colors duration-300 font-medium">
-                Planos
-              </a>
-            </Link>
-            <Link
-              href="/login"
-              className="glow-button px-3 md:px-6 py-2 md:py-2.5 rounded-sm font-semibold tracking-wide text-xs md:text-base"
-            >
-              ENTRAR
-            </Link>
+    <div className="min-h-screen bg-background text-foreground">
+      <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-lg focus:bg-background focus:p-3 focus:ring-2 focus:ring-ring">
+        Ir para o conteúdo
+      </a>
+      <header className="border-b">
+        <div className={`${contentWidth} flex min-h-16 flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3`}>
+          <Link href="/" className="rounded font-serif text-xl font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-2xl">Orostec Capital</Link>
+          <nav aria-label="Navegação principal" className="flex flex-wrap items-center gap-3 sm:gap-6">
+            <a href="#recursos" className={`hidden sm:inline ${textLink}`}>Recursos</a>
+            <a href="#rotina" className={`hidden md:inline ${textLink}`}>No dia a dia</a>
+            <Link href="/pricing" className={textLink}>Planos</Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href={isAuthenticated ? "/bpo" : "/login"}>{isAuthenticated ? "Painel" : "Entrar"}</Link>
+            </Button>
           </nav>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative min-h-[80vh] md:min-h-[90vh] flex items-center justify-center overflow-hidden">
-        {/* Animated background elements */}
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-10 md:top-20 left-5 md:left-20 w-32 md:w-64 h-32 md:h-64 border-2 border-gold rotate-45 animate-pulse"></div>
-          <div className="absolute bottom-10 md:bottom-20 right-5 md:right-20 w-48 md:w-96 h-48 md:h-96 border-2 border-emerald rotate-12 animate-pulse delay-300"></div>
-        </div>
-
-        <div className="container mx-auto px-4 md:px-6 relative z-10">
-          <div className="max-w-5xl mx-auto text-center">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
-              className="mb-6"
-            >
-              <h1 
-                className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-black mb-4 md:mb-6 leading-tight"
-                style={{ fontFamily: "'Playfair Display', serif" }}
-              >
-                BPO Financeiro de
-                <br />
-                <span className="text-emerald">Elite</span>
-              </h1>
-            </motion.div>
-
-            <motion.p
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-              className="text-base sm:text-lg md:text-xl lg:text-2xl text-charcoal mb-8 md:mb-12 max-w-3xl mx-auto leading-relaxed px-4"
-            >
-              Cuidamos da gestão financeira do seu negócio para que você tenha 
-              controle, clareza e mais tempo para crescer.
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.4 }}
-              className="flex flex-col sm:flex-row gap-4 md:gap-6 justify-center items-center px-4"
-            >
-              <Link href={isAuthenticated ? "/bpo" : "/login"}>
-                <button className="w-full sm:w-auto glow-button pulse-cta px-6 md:px-10 py-3 md:py-4 rounded-sm text-base md:text-lg font-bold tracking-wider relative z-10">
-                  {isAuthenticated ? "IR PARA DASHBOARD" : "COMEÇAR AGORA"}
-                  <ArrowRight className="inline-block ml-2 w-4 md:w-5 h-4 md:h-5" />
-                </button>
-              </Link>
-              <a href="#features" className="w-full sm:w-auto">
-                <button className="w-full px-6 md:px-10 py-3 md:py-4 border-2 border-primary text-emerald hover:bg-emerald hover:text-cream rounded-sm text-base md:text-lg font-semibold transition-all duration-300">
-                  CONHECER MAIS
-                </button>
-              </a>
-            </motion.div>
+      <main id="conteudo" tabIndex={-1}>
+        <section aria-labelledby="landing-title" className={`${contentWidth} grid items-center gap-9 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:py-24`}>
+          <div>
+            <p className="mb-4 text-sm font-semibold tracking-wide text-muted-foreground">BPO financeiro</p>
+            <h1 id="landing-title" className="max-w-xl font-serif text-[2.65rem] font-semibold leading-[1.06] tracking-tight sm:text-6xl">
+              A rotina financeira da sua empresa e dos seus clientes em um só lugar
+            </h1>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Acompanhe o caixa, organize conciliações e compartilhe relatórios com uma visão clara do que já foi feito e do que está pendente.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Button asChild size="lg">
+                <Link href={primaryHref}>{primaryLabel}<ArrowRight aria-hidden="true" /></Link>
+              </Button>
+              <Button asChild variant="outline" size="lg">
+                <a href="#recursos">Conhecer recursos</a>
+              </Button>
+            </div>
+            {!isAuthenticated && <p className="mt-3 text-sm text-muted-foreground">7 dias de teste, sem cobrança automática.</p>}
           </div>
-        </div>
+          <ProductExample />
+        </section>
 
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1, duration: 1 }}
-          className="absolute bottom-10 left-1/2 transform -translate-x-1/2"
-        >
-          <ChevronDown className="w-8 h-8 text-gold animate-bounce" />
-        </motion.div>
-      </section>
-
-      {/* Stats Section */}
-      <section id="stats" className="py-12 md:py-20 bg-emerald-dark relative overflow-hidden">
-        <div className="absolute inset-0 opacity-5">
-          <div className="absolute inset-0 deco-pattern"></div>
-        </div>
-        
-        <div className="container mx-auto px-4 md:px-6 relative z-10">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-12">
-            {[
-              { number: "500+", label: "Empresas Atendidas" },
-              { number: "15+", label: "Anos de Experiência" },
-              { number: "98%", label: "Taxa de Satisfação" },
-              { number: "24/7", label: "Suporte Disponível" }
-            ].map((stat, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="text-center"
-              >
-                <div className="elegant-number mb-2">{stat.number}</div>
-                <div className="text-cream text-lg tracking-wide">{stat.label}</div>
-              </motion.div>
-            ))}
+        <section id="recursos" aria-labelledby="resources-title" className="border-y bg-muted/35">
+          <div className={`${contentWidth} py-12 sm:py-16`}>
+            <h2 id="resources-title" className={sectionTitle}>O que é BPO financeiro?</h2>
+            <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
+              BPO financeiro é a terceirização de rotinas como conferir extratos, acompanhar o caixa e preparar relatórios. A Orostec Capital oferece as ferramentas para equipes que executam essas tarefas para outras empresas.
+            </p>
+            <ul className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {features.map(({ icon: Icon, title, description }) => (
+                <li key={title} className="rounded-2xl border bg-card p-5">
+                  <span className="inline-flex rounded-xl bg-muted p-2.5"><Icon aria-hidden="true" className="size-5" /></span>
+                  <h3 className="mt-4 font-semibold">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-12 md:py-24 bg-cream">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center mb-8 md:mb-16">
-            <h2 
-              className="text-3xl md:text-5xl lg:text-6xl font-bold text-charcoal mb-4"
-              style={{ fontFamily: "'Playfair Display', serif" }}
-            >
-              Por Que Escolher a <span className="text-gold">Orostec Capital</span>
-            </h2>
-            <div className="geometric-divider w-32 mx-auto mt-8"></div>
+        <section id="rotina" aria-labelledby="routine-title" className={`${contentWidth} grid gap-7 py-12 sm:py-16 lg:grid-cols-2 lg:gap-14`}>
+          <div>
+            <h2 id="routine-title" className={sectionTitle}>Como facilita o dia a dia</h2>
+            <p className="mt-3 max-w-md leading-relaxed text-muted-foreground">Uma rotina que vai da conferência das movimentações à apresentação dos resultados ao cliente.</p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 max-w-6xl mx-auto">
-            {[
-              {
-                icon: <BarChart3 className="w-8 h-8" />,
-                title: "Conciliação Bancária",
-                description: "Controle total sobre suas movimentações bancárias com precisão e agilidade."
-              },
-              {
-                icon: <TrendingUp className="w-8 h-8" />,
-                title: "Fluxo de Caixa",
-                description: "Gestão eficiente do seu capital de giro para decisões mais assertivas."
-              },
-              {
-                icon: <Zap className="w-8 h-8" />,
-                title: "Relatórios Gerenciais",
-                description: "Análises detalhadas e DRE para total visibilidade do negócio."
-              },
-              {
-                icon: <Shield className="w-8 h-8" />,
-                title: "Contas a Pagar e Receber",
-                description: "Organização completa das suas obrigações e recebimentos."
-              },
-              {
-                icon: <Globe className="w-8 h-8" />,
-                title: "Planejamento Financeiro",
-                description: "Estratégias personalizadas para o crescimento sustentável da empresa."
-              },
-              {
-                icon: <Lock className="w-8 h-8" />,
-                title: "Consultoria Estratégica",
-                description: "Suporte especializado para decisões financeiras importantes."
-              }
-            ].map((feature, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-                className="luxury-card bg-ivory p-8 rounded-sm corner-accent"
-              >
-                <div className="w-16 h-16 bg-emerald text-gold rounded-sm flex items-center justify-center mb-6 shadow-lg">
-                  {feature.icon}
+          <ul className="divide-y rounded-2xl border bg-card">
+            {routine.map(({ title, description }) => (
+              <li key={title} className="flex items-start gap-3 p-4 sm:p-5">
+                <span className="rounded-full bg-muted p-1.5"><Check aria-hidden="true" className="size-4" /></span>
+                <div>
+                  <h3 className="text-sm font-semibold">{title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
                 </div>
-                <h3 
-                  className="text-2xl font-bold mb-3 text-charcoal"
-                  style={{ fontFamily: "'Playfair Display', serif" }}
-                >
-                  {feature.title}
-                </h3>
-                <p className="text-charcoal-light leading-relaxed">
-                  {feature.description}
-                </p>
-              </motion.div>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
+          </ul>
+        </section>
 
-      {/* CTA Section */}
-      <section className="py-24 bg-charcoal relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="deco-pattern h-full"></div>
-        </div>
-        
-        <div className="container mx-auto px-6 text-center relative z-10">
-          <h2 
-            className="text-5xl font-bold text-gold-light mb-6"
-            style={{ fontFamily: "'Playfair Display', serif" }}
-          >
-            Pronto para Transformar sua Gestão Financeira?
-          </h2>
-          <p className="text-xl text-cream mb-10 max-w-2xl mx-auto">
-            Junte-se a centenas de empresas que confiam na Orostec Capital para ter controle total das finanças.
-          </p>
-          <Link href={isAuthenticated ? "/bpo" : "/login"}>
-            <button className="glow-button pulse-cta px-12 py-5 rounded-sm text-xl font-bold tracking-wider">
-              {isAuthenticated ? "ACESSAR DASHBOARD" : "COMEÇAR GRATUITAMENTE"}
-            </button>
-          </Link>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-emerald-dark border-t-2 border-gold py-12">
-        <div className="container mx-auto px-6">
-          <div className="flex flex-col md:flex-row justify-between items-center">
+        <section aria-labelledby="start-title" className={`${contentWidth} pb-12 sm:pb-16`}>
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-[#34344e] px-6 py-8 text-white sm:px-10 sm:py-10">
             <div>
-              <div 
-                className="text-3xl font-bold text-gold-light mb-2"
-                style={{ fontFamily: "'Playfair Display', serif" }}
-              >
-                Orostec Capital
-              </div>
-              <div className="text-cream text-sm space-y-1">
-                <p>📞 WhatsApp: (11) 98114-2921</p>
-                <p>📧 contato@hwcapital.com.br</p>
-              </div>
+              <h2 id="start-title" className={sectionTitle}>Comece pela sua carteira</h2>
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-200 sm:text-base">Cadastre seu primeiro cliente e acompanhe as movimentações no painel.</p>
             </div>
-            <div className="text-cream text-sm">
-              © 2026 Orostec Capital. BPO Financeiro Premium.
-            </div>
+            <Button asChild size="lg" className="bg-white text-[#34344e] hover:bg-slate-100 focus-visible:ring-white">
+              <Link href={primaryHref}>{primaryLabel}<ArrowRight aria-hidden="true" /></Link>
+            </Button>
           </div>
+        </section>
+      </main>
+
+      <footer className="border-t">
+        <div className={`${contentWidth} flex flex-col gap-4 py-7 sm:flex-row sm:items-center sm:justify-between`}>
+          <p className="font-serif text-lg font-semibold">Orostec Capital</p>
+          <address className="flex flex-wrap gap-x-5 gap-y-2 not-italic">
+            <a href="https://wa.me/5511981142921" className={textLink}>WhatsApp · (11) 98114-2921</a>
+            <a href="mailto:contato@hwcapital.com.br" className={textLink}>contato@hwcapital.com.br</a>
+          </address>
         </div>
       </footer>
     </div>
