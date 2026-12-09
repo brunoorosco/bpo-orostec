@@ -48,6 +48,11 @@
     --input: var(--palette-3);
     --ring: var(--palette-3);
     --radius: 0.5rem;
+    --finance-inflow: 55 108 83;
+    --finance-outflow: 155 79 81;
+    --finance-inflow-bar: 105 154 129;
+    --finance-outflow-bar: 185 120 124;
+
     --chart-1: var(--palette-3);
     --chart-2: var(--palette-2);
     --chart-3: var(--palette-5);
@@ -82,6 +87,11 @@
     --border: var(--palette-3);
     --input: var(--palette-2);
     --ring: var(--palette-2);
+    --finance-inflow: 163 210 183;
+    --finance-outflow: 240 178 179;
+    --finance-inflow-bar: 123 174 148;
+    --finance-outflow-bar: 205 141 147;
+
     --chart-1: var(--palette-2);
     --chart-2: var(--palette-3);
     --chart-3: var(--palette-1);
