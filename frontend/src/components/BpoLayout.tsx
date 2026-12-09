@@ -36,7 +36,7 @@ import Breadcrumbs from "./Breadcrumbs";
 import ThemeToggle from "./ThemeToggle";
 
 const bpoMenuItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/bpo/dashboard" },
+  { icon: LayoutDashboard, label: "Início", path: "/bpo/dashboard" },
   { icon: Users, label: "Clientes", path: "/bpo/clients" },
   {
     icon: BarChart3,

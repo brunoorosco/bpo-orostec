@@ -1,284 +1,213 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, TrendingUp, DollarSign, CheckCircle, Clock } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FileText, Users, Wallet,
+} from "lucide-react";
+import { Link } from "wouter";
 import BpoLayout from "@/components/BpoLayout";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api-client"; // Usa api-client.ts que tem o token
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/hooks/useAuth";
+import { api } from "@/lib/api-client";
 
 interface Client {
   id: string;
   name: string;
   plan: string;
   status: string;
-  monthlyValue: number;
+  monthlyValue: number | string;
 }
 
 interface Reconciliation {
   id: string;
-  client: {
-    id: string;
-    name: string;
-  };
+  client: { name: string } | null;
   period: string;
   status: string;
   dueDate: string | null;
 }
 
-interface DashboardStats {
-  totalClients: number;
-  activeClients: number;
-  totalRevenue: number;
-  pendingReconciliations: number;
-  completedReconciliations: number;
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const calendar = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" });
+const deadline = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" });
+const month = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+const clientStatus: Record<string, string> = { active: "Ativo", inactive: "Inativo", pending: "Pendente" };
+
+const shortcuts = [
+  { href: "/bpo/clients", label: "Clientes", description: "Consulte sua carteira", icon: Users },
+  { href: "/bpo/cashflow", label: "Fluxo de caixa", description: "Acompanhe entradas e saídas", icon: Wallet },
+  { href: "/bpo/reports", label: "Relatórios", description: "Consulte e exporte resultados", icon: FileText },
+];
+
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+
+function LoadIssue({ loading, onRetry }: { loading: boolean; onRetry?: () => void }) {
+  if (loading) {
+    return <div role="status" className="p-5"><span className="sr-only">Carregando…</span><Skeleton className="h-12 w-full" /></div>;
+  }
+  return (
+    <div className="space-y-3 p-5">
+      <p role="alert" className="text-sm text-muted-foreground">Não foi possível carregar os dados.</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>Tentar novamente</Button>
+    </div>
+  );
 }
 
 export default function BpoDashboard() {
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<DashboardStats>({
-    totalClients: 0,
-    activeClients: 0,
-    totalRevenue: 0,
-    pendingReconciliations: 0,
-    completedReconciliations: 0,
+  const { user } = useAuth();
+  const clientsQuery = useQuery({
+    queryKey: ["bpo-home", user?.email, "clients"],
+    queryFn: async ({ signal }) => (await api.get<Client[]>("/clients", { signal })).data,
+    staleTime: 0,
   });
-  const [recentClients, setRecentClients] = useState<Client[]>([]);
-  const [pendingReconciliations, setPendingReconciliations] = useState<Reconciliation[]>([]);
+  const reconciliationsQuery = useQuery({
+    queryKey: ["bpo-home", user?.email, "reconciliations"],
+    queryFn: async ({ signal }) => (await api.get<Reconciliation[]>("/reconciliations", { signal })).data,
+    staleTime: 0,
+  });
 
-  useEffect(() => {
-    loadDashboardData();
-  }, []);
-
-  const loadDashboardData = async () => {
-    try {
-      setLoading(true);
-
-      // Buscar clientes
-      const clientsResponse = await api.get<Client[]>('/clients');
-      const clients = clientsResponse.data; // axios retorna data
-
-      // Buscar reconciliações
-      const reconciliationsResponse = await api.get<Reconciliation[]>('/reconciliations');
-      const reconciliations = reconciliationsResponse.data; // axios retorna data
-
-      // Calcular estatísticas
-      const activeClients = clients.filter(c => c.status === 'active');
-      const totalRevenue = activeClients.reduce((sum, c) => sum + Number(c.monthlyValue), 0);
-      const pending = reconciliations.filter(r => r.status === 'PENDING' || r.status === 'IN_PROGRESS');
-      const completed = reconciliations.filter(r => r.status === 'COMPLETED');
-
-      setStats({
-        totalClients: clients.length,
-        activeClients: activeClients.length,
-        totalRevenue,
-        pendingReconciliations: pending.length,
-        completedReconciliations: completed.length,
-      });
-
-      // Últimos 5 clientes
-      setRecentClients(clients.slice(0, 5));
-
-      // Reconciliações pendentes (apenas pendentes e em progresso)
-      setPendingReconciliations(pending.slice(0, 5));
-
-    } catch (error) {
-      console.error('Erro ao carregar dados do dashboard:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(value);
-  };
-
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      'active': 'text-green-600 bg-green-100',
-      'inactive': 'text-red-600 bg-red-100',
-      'pending': 'text-yellow-600 bg-yellow-100',
-      'PENDING': 'text-yellow-600 bg-yellow-100',
-      'IN_PROGRESS': 'text-blue-600 bg-blue-100',
-      'COMPLETED': 'text-green-600 bg-green-100',
-    };
-    return colors[status] || 'text-gray-600 bg-gray-100';
-  };
-
-  const getStatusLabel = (status: string) => {
-    const labels: Record<string, string> = {
-      'active': 'Ativo',
-      'inactive': 'Inativo',
-      'pending': 'Pendente',
-      'PENDING': 'Pendente',
-      'IN_PROGRESS': 'Em Progresso',
-      'COMPLETED': 'Concluída',
-    };
-    return labels[status] || status;
-  };
-
-  if (loading) {
-    return (
-      <BpoLayout>
-        <div className="max-w-7xl mx-auto">
-          <div className="mb-8">
-            <Skeleton className="h-10 w-64 mb-2" />
-            <Skeleton className="h-5 w-48" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[1, 2, 3, 4].map(i => (
-              <Card key={i} className="luxury-card bg-ivory border-gold/20">
-                <CardHeader className="pb-2">
-                  <Skeleton className="h-4 w-24" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-8 w-16" />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </BpoLayout>
-    );
-  }
+  const clients = clientsQuery.data ?? [];
+  const reconciliations = reconciliationsQuery.data ?? [];
+  const activeClients = clients.filter(client => client.status === "active");
+  const monthlyValue = activeClients.reduce((sum, client) => sum + Number(client.monthlyValue), 0);
+  const pending = reconciliations
+    .filter(item => ["PENDING", "IN_PROGRESS", "DELAYED"].includes(item.status))
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  const completed = reconciliations.filter(item => item.status === "COMPLETED").length;
+  const today = new Date();
+  const todayKey = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())).toISOString().slice(0, 10);
+  const firstName = user?.name?.trim().split(/\s+/)[0];
+  const stats = [
+    { label: "Clientes na carteira", value: clients.length, detail: `${activeClients.length} em atividade`, icon: Users, query: clientsQuery },
+    { label: "Mensalidades contratadas", value: currency.format(monthlyValue), detail: "Soma dos planos de clientes ativos", icon: Wallet, query: clientsQuery },
+    { label: "Conciliações em aberto", value: pending.length, detail: "Pendentes, em andamento ou atrasadas", icon: ClipboardList, query: reconciliationsQuery },
+    { label: "Conciliações concluídas", value: completed, detail: "Total de todos os períodos", icon: CheckCircle2, query: reconciliationsQuery },
+  ];
 
   return (
     <BpoLayout>
-      <div className="max-w-7xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold text-charcoal mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
-            Dashboard BPO Financeiro
+      <div className="mx-auto max-w-7xl space-y-8 pb-6">
+        <header className="relative isolate overflow-hidden rounded-3xl bg-[#34344e] px-6 py-8 text-white shadow-sm sm:px-9 sm:py-10">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-40 -z-10 h-96 w-96 rounded-full border border-white/15 bg-[#89a7b1]/20 shadow-[0_0_0_40px_#ffffff0e,0_0_0_80px_#ffffff08]" />
+          <p className="mb-4 flex items-center gap-2 text-sm text-slate-200">
+            <CalendarDays aria-hidden="true" className="size-4" />
+            <time dateTime={todayKey}>{calendar.format(today)}</time>
+          </p>
+          <h1 className="break-words font-serif text-4xl font-semibold tracking-tight sm:text-5xl">
+            {firstName ? `Olá, ${firstName}` : "Início"}
           </h1>
-          <p className="text-charcoal-light">Visão geral da gestão financeira</p>
-        </div>
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-200 sm:text-base">
+            Acompanhe sua carteira e veja quais conciliações precisam da sua atenção.
+          </p>
+          <Button asChild className="mt-6 bg-white text-[#34344e] hover:bg-slate-100 focus-visible:ring-white">
+            <Link href="/bpo/reconciliation">Abrir conciliações <ArrowRight aria-hidden="true" className="size-4" /></Link>
+          </Button>
+        </header>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card className="luxury-card bg-ivory border-gold/20">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-charcoal-light">
-                Total de Clientes
-              </CardTitle>
-              <Users className="w-4 h-4 text-gold" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-charcoal">{stats.totalClients}</div>
-              <p className="text-xs text-charcoal-light mt-1">{stats.activeClients} ativos</p>
-            </CardContent>
-          </Card>
-
-          <Card className="luxury-card bg-ivory border-gold/20">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-charcoal-light">
-                Receita Mensal
-              </CardTitle>
-              <DollarSign className="w-4 h-4 text-gold" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-charcoal">{formatCurrency(stats.totalRevenue)}</div>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="w-3 h-3" />
-                MRR dos clientes ativos
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="luxury-card bg-ivory border-gold/20">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-charcoal-light">
-                Reconciliações Pendentes
-              </CardTitle>
-              <Clock className="w-4 h-4 text-gold" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-charcoal">{stats.pendingReconciliations}</div>
-              <p className="text-xs text-charcoal-light mt-1">Requerem atenção</p>
-            </CardContent>
-          </Card>
-
-          <Card className="luxury-card bg-ivory border-gold/20">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-charcoal-light">
-                Reconciliações Concluídas
-              </CardTitle>
-              <CheckCircle className="w-4 h-4 text-gold" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-charcoal">{stats.completedReconciliations}</div>
-              <p className="text-xs text-green-600 mt-1">Este mês</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Clients and Pending Reconciliations */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Recent Clients */}
-          <Card className="luxury-card bg-ivory border-gold/20">
-            <CardHeader>
-              <CardTitle className="text-xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Clientes Recentes
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {recentClients.length === 0 ? (
-                  <p className="text-charcoal-light text-center py-4">Nenhum cliente cadastrado</p>
-                ) : (
-                  recentClients.map(client => (
-                    <div key={client.id} className="flex items-center justify-between p-4 bg-cream rounded-sm">
-                      <div>
-                        <p className="font-semibold text-charcoal">{client.name}</p>
-                        <p className="text-sm text-charcoal-light">{client.plan}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold text-charcoal">{formatCurrency(Number(client.monthlyValue))}</p>
-                        <span className={`text-xs px-2 py-1 rounded ${getStatusColor(client.status)}`}>
-                          {getStatusLabel(client.status)}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                )}
+        <section aria-labelledby="summary-title">
+          <h2 id="summary-title" className="mb-3 text-lg font-semibold">Visão geral</h2>
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {stats.map(({ label, value, detail, icon: Icon, query }) => (
+              <div key={label} className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm">
+                <dt className="flex items-center gap-3 text-sm font-medium">
+                  <span className="rounded-lg bg-muted p-2 text-foreground"><Icon aria-hidden="true" className="size-4" /></span>
+                  {label}
+                </dt>
+                <dd className="mt-3 break-words text-2xl font-semibold tabular-nums">
+                  {query.isPending ? <Skeleton className="h-8 w-20" /> : query.data ? value : "—"}
+                </dd>
+                <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">{query.data ? detail : query.isPending ? "Carregando…" : "Dados indisponíveis"}</dd>
               </div>
-            </CardContent>
-          </Card>
+            ))}
+          </dl>
+        </section>
 
-          {/* Pending Reconciliations */}
-          <Card className="luxury-card bg-ivory border-gold/20">
-            <CardHeader>
-              <CardTitle className="text-xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
-                Reconciliações Pendentes
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {pendingReconciliations.length === 0 ? (
-                  <p className="text-charcoal-light text-center py-4">Nenhuma reconciliação pendente</p>
-                ) : (
-                  pendingReconciliations.map(recon => (
-                    <div key={recon.id} className="flex items-center justify-between p-4 bg-cream rounded-sm">
-                      <div>
-                        <p className="font-semibold text-charcoal">{recon.client.name}</p>
-                        <p className="text-sm text-charcoal-light">{recon.period}</p>
-                      </div>
-                      <div className="text-right">
-                        <span className={`text-xs px-2 py-1 rounded ${getStatusColor(recon.status)}`}>
-                          {getStatusLabel(recon.status)}
-                        </span>
-                        {recon.dueDate && (
-                          <p className="text-xs text-charcoal-light mt-1">
-                            Vence: {new Date(recon.dueDate).toLocaleDateString('pt-BR')}
+        <div className="grid items-start gap-5 lg:grid-cols-[1.2fr_1fr]">
+          <section aria-labelledby="pending-title" className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <div className="border-b p-5">
+              <h2 id="pending-title" className="text-lg font-semibold">Conciliações para acompanhar</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Até cinco pendências, com os prazos mais próximos primeiro.</p>
+            </div>
+            {reconciliationsQuery.data === undefined ? (
+              <LoadIssue loading={reconciliationsQuery.isPending || reconciliationsQuery.isFetching} onRetry={() => void reconciliationsQuery.refetch()} />
+            ) : pending.length === 0 ? (
+              <p className="p-5 text-sm text-muted-foreground">Nenhuma conciliação em aberto.</p>
+            ) : (
+              <ul className="divide-y">
+                {pending.slice(0, 5).map(item => {
+                  const due = item.dueDate?.slice(0, 10);
+                  const overdue = item.status === "DELAYED" || Boolean(due && due < todayKey);
+                  const status = overdue ? "Atrasada" : item.status === "IN_PROGRESS" ? "Em andamento" : "Pendente";
+                  const periodLabel = /^\d{4}-(0[1-9]|1[0-2])$/.test(item.period)
+                    ? month.format(new Date(`${item.period}-01T00:00:00Z`))
+                    : item.period;
+                  return (
+                    <li key={item.id}>
+                      <Link href={`/bpo/reconciliation/${item.id}`} className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 hover:bg-muted/50 ${focus}`}>
+                        <div className="min-w-0 flex-1 basis-32">
+                          <p className="break-words text-sm font-semibold">{item.client?.name ?? "Cliente"}</p>
+                          <p className="text-xs text-muted-foreground">{periodLabel}</p>
+                        </div>
+                        <div className="text-right">
+                          <span className={`rounded-full px-2 py-1 text-xs font-medium ${overdue ? "bg-destructive text-destructive-foreground" : "bg-muted text-foreground"}`}>{status}</span>
+                          <p className="mt-1.5 text-xs text-muted-foreground">
+                            {due ? <>Prazo <time dateTime={due}>{deadline.format(new Date(due))}</time></> : "Sem prazo"}
                           </p>
-                        )}
-                      </div>
+                        </div>
+                        <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="clients-title" className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b p-5">
+              <h2 id="clients-title" className="text-lg font-semibold">Clientes recentes</h2>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/bpo/clients">Ver clientes <ArrowRight aria-hidden="true" className="size-4" /></Link>
+              </Button>
+            </div>
+            {clientsQuery.data === undefined ? (
+              <LoadIssue loading={clientsQuery.isPending || clientsQuery.isFetching} onRetry={() => void clientsQuery.refetch()} />
+            ) : clients.length === 0 ? (
+              <p className="p-5 text-sm text-muted-foreground">Nenhum cliente cadastrado na sua carteira.</p>
+            ) : (
+              <ul className="divide-y">
+                {clients.slice(0, 5).map(client => (
+                  <li key={client.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <div className="min-w-0 flex-1 basis-32">
+                      <p className="break-words text-sm font-semibold">{client.name}</p>
+                      <p className="break-words text-xs text-muted-foreground">{client.plan}</p>
                     </div>
-                  ))
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                    <div className="text-right">
+                      <p className="text-sm font-medium tabular-nums">{currency.format(Number(client.monthlyValue))}</p>
+                      <p className="text-xs text-muted-foreground">{clientStatus[client.status] ?? client.status}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
+
+        <nav aria-labelledby="shortcuts-title">
+          <h2 id="shortcuts-title" className="mb-3 text-lg font-semibold">Acesso rápido</h2>
+          <ul className="grid gap-3 md:grid-cols-3">
+            {shortcuts.map(({ href, label, description, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} className={`flex h-full items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors hover:bg-muted/50 ${focus}`}>
+                  <span className="rounded-xl bg-muted p-2.5"><Icon aria-hidden="true" className="size-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{label}</span>
+                    <span className="block text-xs text-muted-foreground">{description}</span>
+                  </span>
+                  <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
     </BpoLayout>
   );

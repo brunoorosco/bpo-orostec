@@ -2,7 +2,6 @@ import { useLocation, Link } from "wouter";
 import { ChevronRight, Home } from "lucide-react";
 
 const routeNames: Record<string, string> = {
-  "/bpo/dashboard": "Dashboard",
   "/dashboard/subscription": "Minha assinatura",
   "/bpo/clients": "Clientes",
   "/bpo/minha-empresa": "Minha empresa",
@@ -29,7 +28,7 @@ export default function Breadcrumbs() {
       });
 
   // Não mostrar breadcrumbs na home ou páginas de login
-  if (location === "/" || location === "/login" || location === "/pricing") {
+  if (location === "/" || location === "/bpo/dashboard" || location === "/login" || location === "/pricing") {
     return null;
   }
 
