@@ -63,6 +63,12 @@ export default {
         border: 'rgb(var(--border) / <alpha-value>)',
         input: 'rgb(var(--input) / <alpha-value>)',
         ring: 'rgb(var(--ring) / <alpha-value>)',
+        finance: {
+          inflow: 'rgb(var(--finance-inflow) / <alpha-value>)',
+          outflow: 'rgb(var(--finance-outflow) / <alpha-value>)',
+          'inflow-bar': 'rgb(var(--finance-inflow-bar) / <alpha-value>)',
+          'outflow-bar': 'rgb(var(--finance-outflow-bar) / <alpha-value>)',
+        },
         chart: {
           '1': 'rgb(var(--chart-1) / <alpha-value>)',
           '2': 'rgb(var(--chart-2) / <alpha-value>)',

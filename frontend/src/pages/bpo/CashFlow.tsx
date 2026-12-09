@@ -1,3 +1,4 @@
+import { balanceTextColor } from "@/lib/finance-colors";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useState } from "react";
@@ -312,15 +313,15 @@ export default function CashFlow() {
 
         {/* Main Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <Card className="luxury-card bg-emerald/5 border-emerald/20">
+          <Card className="luxury-card bg-finance-inflow/5 border-finance-inflow/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-emerald/10 rounded-sm flex items-center justify-center">
-                  <ArrowUpCircle className="w-5 h-5 text-emerald" />
+                <div className="w-10 h-10 bg-finance-inflow/10 rounded-sm flex items-center justify-center">
+                  <ArrowUpCircle className="w-5 h-5 text-finance-inflow" />
                 </div>
                 <div>
                   <p className="text-xs text-charcoal-light">Entradas</p>
-                  <p className="text-lg font-bold text-emerald">
+                  <p className="text-lg font-bold text-finance-inflow">
                     {summary ? `R$ ${summary.entradas.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : "—"}
                   </p>
                 </div>
@@ -328,15 +329,15 @@ export default function CashFlow() {
             </CardContent>
           </Card>
 
-          <Card className="luxury-card bg-red-50 border-red-200">
+          <Card className="luxury-card bg-finance-outflow/5 border-finance-outflow/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-red-100 rounded-sm flex items-center justify-center">
-                  <ArrowDownCircle className="w-5 h-5 text-red-600" />
+                <div className="w-10 h-10 bg-finance-outflow/10 rounded-sm flex items-center justify-center">
+                  <ArrowDownCircle className="w-5 h-5 text-finance-outflow" />
                 </div>
                 <div>
                   <p className="text-xs text-charcoal-light">Saídas</p>
-                  <p className="text-lg font-bold text-red-600">
+                  <p className="text-lg font-bold text-finance-outflow">
                     {summary ? `R$ ${summary.saidas.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : "—"}
                   </p>
                 </div>
@@ -344,15 +345,15 @@ export default function CashFlow() {
             </CardContent>
           </Card>
 
-          <Card className="luxury-card bg-blue-50 border-blue-200">
+          <Card className="luxury-card bg-card border-border">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-blue-100 rounded-sm flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-blue-600" />
+                <div className="w-10 h-10 bg-muted rounded-sm flex items-center justify-center">
+                  <TrendingUp className="w-5 h-5 text-muted-foreground" />
                 </div>
                 <div>
                   <p className="text-xs text-charcoal-light">Fluxo Líquido</p>
-                  <p className="text-lg font-bold text-blue-600">
+                  <p className={`text-lg font-bold ${balanceTextColor(summary?.saldo ?? 0)}`}>
                     {summary ? `R$ ${summary.saldo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : "—"}
                   </p>
                 </div>
@@ -394,19 +395,19 @@ export default function CashFlow() {
                     <div key={index} className="space-y-2">
                       <div className="flex justify-between items-center">
                         <span className="text-sm font-semibold text-charcoal">{month.month}</span>
-                        <span className={`text-sm font-bold ${month.saldo >= 0 ? "text-emerald" : "text-red-600"}`}>
+                        <span className={`text-sm font-bold ${balanceTextColor(month.saldo)}`}>
                           R$ {month.saldo.toLocaleString('pt-BR')}
                         </span>
                       </div>
                       <div className="flex gap-2 h-8">
                         <div
-                          className="bg-emerald/20 rounded-sm flex items-center justify-center text-xs font-semibold text-emerald transition-all"
+                          className="bg-finance-inflow-bar/35 rounded-sm flex items-center justify-center text-xs font-semibold text-foreground transition-all"
                           style={{ width: `${(month.entradas / maxMonthly) * 100}%` }}
                         >
                           {month.entradas > maxMonthly * 0.6 && `R$ ${(month.entradas / 1000).toFixed(0)}k`}
                         </div>
                         <div
-                          className="bg-red-200 rounded-sm flex items-center justify-center text-xs font-semibold text-red-800 transition-all"
+                          className="bg-finance-outflow-bar/35 rounded-sm flex items-center justify-center text-xs font-semibold text-foreground transition-all"
                           style={{ width: `${(month.saidas / maxMonthly) * 100}%` }}
                         >
                           {month.saidas > maxMonthly * 0.6 && `R$ ${(month.saidas / 1000).toFixed(0)}k`}
@@ -416,11 +417,11 @@ export default function CashFlow() {
                   ))}
                   <div className="flex gap-4 justify-center pt-4 border-t border-gold/10">
                     <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 bg-emerald/20 rounded-sm"></div>
+                      <div className="w-4 h-4 bg-finance-inflow-bar/35 rounded-sm"></div>
                       <span className="text-xs text-charcoal-light">Entradas</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 bg-red-200 rounded-sm"></div>
+                      <div className="w-4 h-4 bg-finance-outflow-bar/35 rounded-sm"></div>
                       <span className="text-xs text-charcoal-light">Saídas</span>
                     </div>
                   </div>
@@ -458,12 +459,12 @@ export default function CashFlow() {
                   {filteredTransactions.map((transaction) => (
                     <div key={transaction.id} className="flex items-start gap-3 pb-3 border-b border-gold/10 last:border-0">
                       <div className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 ${
-                        transaction.type === "ENTRADA" ? "bg-emerald/10" : "bg-red-50"
+                        transaction.type === "ENTRADA" ? "bg-finance-inflow/10" : "bg-finance-outflow/5"
                       }`}>
                         {transaction.type === "ENTRADA" ? (
-                          <ArrowUpCircle className="w-4 h-4 text-emerald" />
+                          <ArrowUpCircle className="w-4 h-4 text-finance-inflow" />
                         ) : (
-                          <ArrowDownCircle className="w-4 h-4 text-red-600" />
+                          <ArrowDownCircle className="w-4 h-4 text-finance-outflow" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -481,7 +482,7 @@ export default function CashFlow() {
                       </div>
                       <div className="flex items-center gap-2">
                         <span className={`text-sm font-bold shrink-0 ${
-                          transaction.type === "ENTRADA" ? "text-emerald" : "text-red-600"
+                          transaction.type === "ENTRADA" ? "text-finance-inflow" : "text-finance-outflow"
                         }`}>
                           {transaction.type === "ENTRADA" ? "+" : "-"}R$ {transaction.amount.toLocaleString('pt-BR')}
                         </span>
@@ -561,13 +562,13 @@ export default function CashFlow() {
                   <SelectContent>
                     <SelectItem value="entrada">
                       <div className="flex items-center gap-2">
-                        <ArrowUpCircle className="w-4 h-4 text-emerald" />
+                        <ArrowUpCircle className="w-4 h-4 text-finance-inflow" />
                         Entrada
                       </div>
                     </SelectItem>
                     <SelectItem value="saida">
                       <div className="flex items-center gap-2">
-                        <ArrowDownCircle className="w-4 h-4 text-red-600" />
+                        <ArrowDownCircle className="w-4 h-4 text-finance-outflow" />
                         Saída
                       </div>
                     </SelectItem>
@@ -682,25 +683,25 @@ export default function CashFlow() {
               <div className="space-y-4 py-4">
                 <div className={`p-4 rounded-sm border-2 ${
                   selectedMovement.type === "ENTRADA"
-                    ? "bg-emerald/5 border-emerald/20"
-                    : "bg-red-50 border-red-200"
+                    ? "bg-finance-inflow/5 border-finance-inflow/20"
+                    : "bg-finance-outflow/5 border-finance-outflow/20"
                 }`}>
                   <div className="flex items-center gap-3 mb-2">
                     {selectedMovement.type === "ENTRADA" ? (
-                      <ArrowUpCircle className="w-6 h-6 text-emerald" />
+                      <ArrowUpCircle className="w-6 h-6 text-finance-inflow" />
                     ) : (
-                      <ArrowDownCircle className="w-6 h-6 text-red-600" />
+                      <ArrowDownCircle className="w-6 h-6 text-finance-outflow" />
                     )}
                     <Badge className={selectedMovement.type === "ENTRADA"
-                      ? "bg-emerald/10 text-emerald border-emerald/20"
-                      : "bg-red-100 text-red-800 border-red-200"
+                      ? "bg-finance-inflow/10 text-finance-inflow border-finance-inflow/20"
+                      : "bg-finance-outflow/10 text-finance-outflow border-finance-outflow/20"
                     }>
                       {selectedMovement.type === "ENTRADA" ? "Entrada" : "Saída"}
                     </Badge>
                   </div>
                   <h3 className="text-lg font-bold text-charcoal mb-1">{selectedMovement.description}</h3>
                   <p className={`text-3xl font-bold ${
-                    selectedMovement.type === "ENTRADA" ? "text-emerald" : "text-red-600"
+                    selectedMovement.type === "ENTRADA" ? "text-finance-inflow" : "text-finance-outflow"
                   }`}>
                     {selectedMovement.type === "ENTRADA" ? "+" : "-"}R$ {selectedMovement.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                   </p>
@@ -760,12 +761,12 @@ export default function CashFlow() {
                 {selectedMovement && (
                   <>
                     Tem certeza que deseja excluir esta movimentação?
-                    <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-sm">
+                    <div className="mt-4 p-4 bg-card border border-destructive/30 rounded-sm">
                       <p className="text-sm font-semibold text-charcoal mb-1">
                         {selectedMovement.description}
                       </p>
                       <p className={`text-lg font-bold ${
-                        selectedMovement.type === "ENTRADA" ? "text-emerald" : "text-red-600"
+                        selectedMovement.type === "ENTRADA" ? "text-finance-inflow" : "text-finance-outflow"
                       }`}>
                         {selectedMovement.type === "ENTRADA" ? "+" : "-"}R$ {selectedMovement.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </p>

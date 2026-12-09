@@ -81,6 +81,15 @@ async function loadCashFlowReport(req: Request) {
   return { client, movements, ...range };
 }
 
+const inflowColor = '#376c53';
+const outflowColor = '#9b4f51';
+
+function balanceColor(balance: number) {
+  if (balance > 0) return inflowColor;
+  if (balance < 0) return outflowColor;
+  return '#34344e';
+}
+
 export class ReportController {
   async cashFlowData(req: Request, res: Response) {
     const { movements, startDate, endDate } = await loadCashFlowReport(req);
@@ -178,17 +187,17 @@ export class ReportController {
 
     doc.font('Helvetica', 9).fillColor('#666');
     doc.text('ENTRADAS', leftMargin + 10, cardY, { width: cardW, align: 'center' });
-    doc.font('Helvetica-Bold', 14).fillColor('#16a34a');
+    doc.font('Helvetica-Bold', 14).fillColor(inflowColor);
     doc.text(formatCurrency(entradas), leftMargin + 10, cardY + 14, { width: cardW, align: 'center' });
 
     doc.font('Helvetica', 9).fillColor('#666');
     doc.text('SAÍDAS', leftMargin + 20 + cardW, cardY, { width: cardW, align: 'center' });
-    doc.font('Helvetica-Bold', 14).fillColor('#dc2626');
+    doc.font('Helvetica-Bold', 14).fillColor(outflowColor);
     doc.text(formatCurrency(saidas), leftMargin + 20 + cardW, cardY + 14, { width: cardW, align: 'center' });
 
     doc.font('Helvetica', 9).fillColor('#666');
     doc.text('SALDO DO PERÍODO', leftMargin + 40 + cardW * 2, cardY, { width: cardW, align: 'center' });
-    doc.font('Helvetica-Bold', 14).fillColor(saldo >= 0 ? '#16a34a' : '#dc2626');
+    doc.font('Helvetica-Bold', 14).fillColor(balanceColor(saldo));
     doc.text(formatCurrency(saldo), leftMargin + 40 + cardW * 2, cardY + 14, { width: cardW, align: 'center' });
 
     // Add a subtle border around the summary card
@@ -240,11 +249,11 @@ export class ReportController {
 
         doc.font('Helvetica', 10).fillColor('#333');
         doc.text(monthLabel, colX[0] + 8, y + 3);
-        doc.font('Helvetica', 10).fillColor('#16a34a');
+        doc.font('Helvetica', 10).fillColor(inflowColor);
         doc.text(formatCurrency(data.entradas), colX[1] + 8, y + 3);
-        doc.font('Helvetica', 10).fillColor('#dc2626');
+        doc.font('Helvetica', 10).fillColor(outflowColor);
         doc.text(formatCurrency(data.saidas), colX[2] + 8, y + 3);
-        doc.font('Helvetica-Bold', 10).fillColor(monthSaldo >= 0 ? '#16a34a' : '#dc2626');
+        doc.font('Helvetica-Bold', 10).fillColor(balanceColor(monthSaldo));
         doc.text(formatCurrency(monthSaldo), colX[3] + 8, y + 3);
 
         y += 18;
@@ -309,14 +318,14 @@ export class ReportController {
         doc.font('Helvetica', 9).fillColor('#333');
         doc.text(formatDate(m.date), detColX[0] + 6, y + 3);
 
-        doc.font('Helvetica-Bold', 9).fillColor(isEntrada ? '#16a34a' : '#dc2626');
+        doc.font('Helvetica-Bold', 9).fillColor(isEntrada ? inflowColor : outflowColor);
         doc.text(isEntrada ? 'ENTRADA' : 'SAÍDA', detColX[1] + 6, y + 3);
 
         doc.font('Helvetica', 9).fillColor('#333');
         const desc = m.description.length > 35 ? m.description.slice(0, 35) + '…' : m.description;
         doc.text(desc, detColX[2] + 6, y + 3);
 
-        doc.font('Helvetica-Bold', 9).fillColor(isEntrada ? '#16a34a' : '#dc2626');
+        doc.font('Helvetica-Bold', 9).fillColor(isEntrada ? inflowColor : outflowColor);
         doc.text(formatCurrency(Number(m.amount)), detColX[3] + 6, y + 3);
 
         y += 18;

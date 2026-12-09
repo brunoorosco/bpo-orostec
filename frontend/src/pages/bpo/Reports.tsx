@@ -1,3 +1,4 @@
+import { balanceTextColor } from "@/lib/finance-colors";
 import { useState } from "react";
 import { useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -147,14 +148,14 @@ export default function Reports() {
                 <>
                   <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
                     {[
-                      ["Entradas", currency.format(data.summary.entradas)],
-                      ["Saídas", currency.format(data.summary.saidas)],
-                      ["Saldo do período", currency.format(data.summary.saldo)],
-                      ["Movimentações", data.summary.totalMovimentos],
-                    ].map(([label, value]) => (
+                      ["Entradas", currency.format(data.summary.entradas), "text-finance-inflow"],
+                      ["Saídas", currency.format(data.summary.saidas), "text-finance-outflow"],
+                      ["Saldo do período", currency.format(data.summary.saldo), balanceTextColor(data.summary.saldo)],
+                      ["Movimentações", data.summary.totalMovimentos, "text-foreground"],
+                    ].map(([label, value, color]) => (
                       <div key={label} className="min-w-0 rounded border border-gold/20 bg-cream p-3">
                         <dt className="text-sm text-charcoal-light">{label}</dt>
-                        <dd className="break-words text-lg font-semibold tabular-nums text-charcoal">{value}</dd>
+                        <dd className={`break-words text-lg font-semibold tabular-nums ${color}`}>{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -168,9 +169,13 @@ export default function Reports() {
                             <YAxis tickFormatter={value => compact.format(value)} width={54} tick={{ fontSize: 12, fill: "rgb(var(--foreground))" }} />
                             <Tooltip contentStyle={{ backgroundColor: "rgb(var(--popover))", borderColor: "rgb(var(--border))" }} itemStyle={{ color: "rgb(var(--popover-foreground))" }} labelFormatter={periodLabel} formatter={value => currency.format(Number(value))} />
                             <Legend />
-                            <Bar dataKey="entradas" name="Entradas" fill="rgb(var(--chart-1))" isAnimationActive={false} />
-                            <Bar dataKey="saidas" name="Saídas" fill="rgb(var(--chart-2))" stroke="rgb(var(--chart-3))" isAnimationActive={false} />
-                            <Line dataKey="saldo" name="Saldo" stroke="rgb(var(--chart-3))" strokeDasharray="5 3" strokeWidth={2} isAnimationActive={false} />
+                            <Bar dataKey="entradas" name="Entradas" fill="rgb(var(--finance-inflow-bar))" isAnimationActive={false} />
+                            <Bar dataKey="saidas" name="Saídas" fill="rgb(var(--finance-outflow-bar))" isAnimationActive={false} />
+                            <Line dataKey="saldo" name="Saldo" stroke="rgb(var(--muted-foreground))" strokeDasharray="5 3" strokeWidth={2}
+                              dot={({ cx, cy, payload }: { cx: number; cy: number; payload: { period: string; saldo: number } }) => (
+                                <circle key={payload.period} cx={cx} cy={cy} r={4} stroke="rgb(var(--card))" strokeWidth={1.5}
+                                  fill={payload.saldo > 0 ? "rgb(var(--finance-inflow))" : payload.saldo < 0 ? "rgb(var(--finance-outflow))" : "rgb(var(--muted-foreground))"} />
+                              )} isAnimationActive={false} />
                           </ComposedChart>
                         </ResponsiveContainer>
                       </div>
@@ -183,7 +188,9 @@ export default function Reports() {
                               {data.series.map(row => (
                                 <tr key={row.period} className="border-t">
                                   <th scope="row" className="whitespace-nowrap p-2 font-medium">{periodLabel(row.period)}</th>
-                                  {[row.entradas, row.saidas, row.saldo].map((value, index) => <td key={index} className="whitespace-nowrap p-2">{currency.format(value)}</td>)}
+                                  <td className="whitespace-nowrap p-2 text-finance-inflow">{currency.format(row.entradas)}</td>
+                                  <td className="whitespace-nowrap p-2 text-finance-outflow">{currency.format(row.saidas)}</td>
+                                  <td className={`whitespace-nowrap p-2 ${balanceTextColor(row.saldo)}`}>{currency.format(row.saldo)}</td>
                                 </tr>
                               ))}
                             </tbody>
