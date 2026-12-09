@@ -297,10 +297,10 @@ export default function Home() {
                   <div>
                     <p className="font-semibold text-foreground">E-mail</p>
                     <a
-                      href="mailto:contato@hwcapital.com.br"
+                      href="mailto:orostec@gmail.com"
                       className="text-primary hover:underline"
                     >
-                      contato@hwcapital.com.br
+                      orostec@gmail.com
                     </a>
                   </div>
                 </div>

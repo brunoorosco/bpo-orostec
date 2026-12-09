@@ -153,7 +153,7 @@ export default function LandingPage() {
           <p className="font-serif text-lg font-semibold">Orostec Capital</p>
           <address className="flex flex-wrap gap-x-5 gap-y-2 not-italic">
             <a href="https://wa.me/5511981142921" className={textLink}>WhatsApp · (11) 98114-2921</a>
-            <a href="mailto:contato@hwcapital.com.br" className={textLink}>contato@hwcapital.com.br</a>
+            <a href="mailto:orostec@gmail.com" className={textLink}>orostec@gmail.com</a>
           </address>
         </div>
       </footer>

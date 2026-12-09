@@ -385,7 +385,7 @@ export default function PricingPage() {
               </div>
               <div className="text-cream text-sm space-y-1">
                 <p>📞 WhatsApp: (11) 98114-2921</p>
-                <p>📧 contato@hwcapital.com.br</p>
+                <p>📧 orostec@gmail.com</p>
               </div>
             </div>
             <div className="text-cream text-sm">
