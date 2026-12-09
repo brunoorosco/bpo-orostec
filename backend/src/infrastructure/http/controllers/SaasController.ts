@@ -66,10 +66,19 @@ async function syncCheckout(id: string, remoteId: string) {
 }
 
 export class SaasController {
-  async listPlans(req: Request, res: Response) {
+  async listPlans(_req: Request, res: Response) {
     const plans = await prisma.saasPlan.findMany({
       where: { active: true },
       orderBy: { price: 'asc' },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        price: true,
+        maxClients: true,
+        description: true,
+        features: true,
+      },
     });
 
     return res.json(plans);
