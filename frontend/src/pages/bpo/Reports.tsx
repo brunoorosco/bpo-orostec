@@ -163,14 +163,14 @@ export default function Reports() {
                       <div className="h-80 w-full min-w-0">
                         <ResponsiveContainer>
                           <ComposedChart data={data.series} accessibilityLayer margin={{ top: 8, right: 10, bottom: 6, left: 0 }}>
-                            <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                            <XAxis dataKey="period" tickFormatter={periodLabel} minTickGap={16} tick={{ fontSize: 12 }} />
-                            <YAxis tickFormatter={value => compact.format(value)} width={54} tick={{ fontSize: 12 }} />
-                            <Tooltip labelFormatter={periodLabel} formatter={value => currency.format(Number(value))} />
+                            <CartesianGrid stroke="rgb(var(--border))" vertical={false} strokeDasharray="3 3" />
+                            <XAxis dataKey="period" tickFormatter={periodLabel} minTickGap={16} tick={{ fontSize: 12, fill: "rgb(var(--foreground))" }} />
+                            <YAxis tickFormatter={value => compact.format(value)} width={54} tick={{ fontSize: 12, fill: "rgb(var(--foreground))" }} />
+                            <Tooltip contentStyle={{ backgroundColor: "rgb(var(--popover))", borderColor: "rgb(var(--border))" }} itemStyle={{ color: "rgb(var(--popover-foreground))" }} labelFormatter={periodLabel} formatter={value => currency.format(Number(value))} />
                             <Legend />
-                            <Bar dataKey="entradas" name="Entradas" fill="#15755d" isAnimationActive={false} />
-                            <Bar dataKey="saidas" name="Saídas" fill="#b54437" isAnimationActive={false} />
-                            <Line dataKey="saldo" name="Saldo" stroke="#8b5b14" strokeWidth={2} isAnimationActive={false} />
+                            <Bar dataKey="entradas" name="Entradas" fill="rgb(var(--chart-1))" isAnimationActive={false} />
+                            <Bar dataKey="saidas" name="Saídas" fill="rgb(var(--chart-2))" stroke="rgb(var(--chart-3))" isAnimationActive={false} />
+                            <Line dataKey="saldo" name="Saldo" stroke="rgb(var(--chart-3))" strokeDasharray="5 3" strokeWidth={2} isAnimationActive={false} />
                           </ComposedChart>
                         </ResponsiveContainer>
                       </div>

@@ -241,7 +241,7 @@ function LoginForm() {
             onClick={() => googleLogin()}
             type="button"
             disabled={isGoogleLoading}
-            className="w-full flex items-center justify-center gap-2 bg-gold text-charcoal py-3 rounded-sm hover:bg-gold-dark transition-colors"
+            className="w-full flex items-center justify-center gap-2 bg-gold text-emerald-dark py-3 rounded-sm hover:bg-gold-light transition-colors"
           >
             {isGoogleLoading ? (
               <>

@@ -58,7 +58,7 @@ export default function LandingPage() {
               >
                 BPO Financeiro de
                 <br />
-                <span className="gold-shimmer">Elite</span>
+                <span className="text-emerald">Elite</span>
               </h1>
             </motion.div>
 
@@ -85,7 +85,7 @@ export default function LandingPage() {
                 </button>
               </Link>
               <a href="#features" className="w-full sm:w-auto">
-                <button className="w-full px-6 md:px-10 py-3 md:py-4 border-2 border-emerald text-emerald-dark hover:bg-emerald hover:text-ivory rounded-sm text-base md:text-lg font-semibold transition-all duration-300">
+                <button className="w-full px-6 md:px-10 py-3 md:py-4 border-2 border-primary text-emerald hover:bg-emerald hover:text-cream rounded-sm text-base md:text-lg font-semibold transition-all duration-300">
                   CONHECER MAIS
                 </button>
               </a>
