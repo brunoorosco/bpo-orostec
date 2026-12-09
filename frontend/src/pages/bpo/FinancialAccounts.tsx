@@ -182,12 +182,12 @@ export default function FinancialAccounts() {
           }
         }}>
           {editor && (
-            <DialogContent className="max-h-[85dvh] overflow-y-auto">
+            <DialogContent className="max-h-[85dvh] grid-cols-1 overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>{title}</DialogTitle>
-                <DialogDescription>{editedAccount?.description ?? "Preencha os dados da conta e o vencimento."}</DialogDescription>
+                <DialogDescription className="break-words">{editedAccount?.description ?? "Preencha os dados da conta e o vencimento."}</DialogDescription>
               </DialogHeader>
-              <form className="space-y-4" onSubmit={submit}>
+              <form className="min-w-0 space-y-4" onSubmit={submit}>
                 {(editor.kind === "edit" || editor.kind === "create") && (
                   <>
                     {editor.kind === "create" && (
