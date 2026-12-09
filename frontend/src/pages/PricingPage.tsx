@@ -92,7 +92,10 @@ export default function PricingPage() {
       <footer className="border-t">
         <div className={`${container} flex flex-wrap items-center justify-between gap-3 py-6`}>
           <Link href="/" className="rounded font-serif text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Orostec Capital</Link>
-          <a href="https://wa.me/5511940714391" className="rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Tirar dúvidas sobre planos pelo WhatsApp</a>
+          <address className="flex flex-wrap gap-x-5 gap-y-2 not-italic">
+            <a href="https://wa.me/5511940714391" className="rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Tirar dúvidas sobre planos pelo WhatsApp</a>
+            <a href="mailto:orostec@gmail.com" className="rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">orostec@gmail.com</a>
+          </address>
         </div>
       </footer>
     </div>
