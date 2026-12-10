@@ -129,7 +129,11 @@ model ReconciliationTransaction {
 
   // Relações
   reconciliation Reconciliation @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+  importKey String?
+  cashFlowMovementId String? @unique
+  cashFlowMovement CashFlowMovement? @relation(fields: [cashFlowMovementId], references: [id], onDelete: SetNull)
 
+  @@unique([reconciliationId, importKey])
   @@map("reconciliation_transactions")
 }
 
@@ -186,6 +190,8 @@ model CashFlowMovement {
 
   financialAccountId String? @unique
   financialAccount FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: Cascade)
+
+  reconciliationTransaction ReconciliationTransaction?
 
   @@map("cash_flow_movements")
 }

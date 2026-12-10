@@ -139,32 +139,33 @@ export class CashFlowController {
 
     const userScope = { client: cashFlowClientScope(req.user!) };
 
-    const existing = await prisma.cashFlowMovement.findFirst({
-      where: { id, ...userScope },
-      select: { clientId: true, financialAccountId: true },
+    const { movement, previousClientId } = await prisma.$transaction(async tx => {
+      const locked = await tx.cashFlowMovement.updateMany({
+        where: { id, ...userScope },
+        data: { updatedAt: new Date() },
+      });
+      if (!locked.count) throw new AppError('Movimentação não encontrada', 404);
+
+      const existing = await tx.cashFlowMovement.findUniqueOrThrow({
+        where: { id },
+        select: { clientId: true, financialAccountId: true, reconciliationTransaction: { select: { id: true } } },
+      });
+      if (existing.financialAccountId) {
+        throw new AppError('Edite ou estorne a baixa em Contas a pagar e receber.', 409);
+      }
+      if (existing.reconciliationTransaction) {
+        throw new AppError('Remova o vínculo na conciliação antes de editar esta movimentação.', 409);
+      }
+      const movement = await tx.cashFlowMovement.update({
+        where: { id },
+        data: { ...data, date: data.date ? new Date(data.date) : undefined },
+        include: { client: true },
+      });
+      return { movement, previousClientId: existing.clientId };
     });
 
-    if (!existing) {
-      throw new AppError('Movimentação não encontrada', 404);
-    }
-
-    if (existing.financialAccountId) {
-      throw new AppError('Edite ou estorne a baixa em Contas a pagar e receber.', 409);
-    }
-
-    const movement = await prisma.cashFlowMovement.update({
-      where: { id, ...userScope },
-      data: {
-        ...data,
-        date: data.date ? new Date(data.date) : undefined,
-      },
-      include: {
-        client: true,
-      },
-    });
-
-    this.cache.clear(existing.clientId);
-    if (data.clientId && data.clientId !== existing.clientId) {
+    this.cache.clear(previousClientId);
+    if (data.clientId && data.clientId !== previousClientId) {
       this.cache.clear(data.clientId);
     }
 

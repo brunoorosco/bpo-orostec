@@ -48,6 +48,8 @@ export function auditMiddleware(req: Request, res: Response, next: NextFunction)
       if (req.method === 'PUT' || req.method === 'PATCH') action = 'UPDATE';
       if (req.method === 'DELETE') action = 'DELETE';
 
+      const isStatement = /^\/api\/reconciliations\/[^/]+\/statement(?:\/|$)/i.test(req.path);
+
       // Criar log de auditoria
       await auditLogRepository.create({
         userId,
@@ -56,8 +58,8 @@ export function auditMiddleware(req: Request, res: Response, next: NextFunction)
         entityId,
         method: req.method,
         endpoint: req.originalUrl,
-        payload: /^\/api\/(auth|users)(?:\/|$)/.test(req.originalUrl.split("?")[0]) ? undefined : req.body,
-        newData: /^\/api\/auth(?:\/|$)/.test(req.originalUrl.split("?")[0]) ? undefined : responseData,
+        payload: isStatement || /^\/api\/(auth|users)(?:\/|$)/.test(req.originalUrl.split("?")[0]) ? undefined : req.body,
+        newData: isStatement || /^\/api\/auth(?:\/|$)/.test(req.originalUrl.split("?")[0]) ? undefined : responseData,
         ipAddress,
         userAgent,
         statusCode: res.statusCode,

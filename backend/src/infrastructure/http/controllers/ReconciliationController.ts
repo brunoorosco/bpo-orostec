@@ -68,6 +68,7 @@ export class ReconciliationController {
         client: true,
         transactions: {
           orderBy: { date: 'desc' },
+          include: { cashFlowMovement: { select: { id: true, date: true, description: true, amount: true } } },
         },
         divergences: {
           orderBy: { date: 'desc' },
@@ -122,23 +123,26 @@ export class ReconciliationController {
     const scope = { client: clientScope(req.user!) };
     const where: any = { id, ...scope };
 
-    const existing = await prisma.reconciliation.findFirst({ where });
-
-    if (!existing) {
-      throw new AppError('Reconciliação não encontrada', 404);
-    }
-
-    const reconciliation = await prisma.reconciliation.update({
-      where,
-      data: {
-        ...data,
-        dueDate: data.dueDate === null ? null : data.dueDate ? new Date(data.dueDate) : undefined,
-        startDate: data.startDate ? new Date(data.startDate) : undefined,
-        completedAt: data.status === 'COMPLETED' ? new Date() : undefined,
-      },
-      include: {
-        client: true,
-      },
+    const reconciliation = await prisma.$transaction(async tx => {
+      const locked = await tx.reconciliation.updateMany({ where, data: { updatedAt: new Date() } });
+      if (!locked.count) throw new AppError('Reconciliação não encontrada', 404);
+      const existing = await tx.reconciliation.findUniqueOrThrow({
+        where: { id }, include: { _count: { select: { transactions: true } } },
+      });
+      if (data.clientId && data.clientId !== existing.clientId && existing._count.transactions) {
+        throw new AppError('O cliente não pode mudar após o registro de transações.', 409);
+      }
+      return tx.reconciliation.update({
+        where: { id },
+        data: {
+          ...data,
+          dueDate: data.dueDate === null ? null : data.dueDate ? new Date(data.dueDate) : undefined,
+          startDate: data.startDate ? new Date(data.startDate) : undefined,
+          completedAt: data.status === 'COMPLETED' ? existing.completedAt ?? new Date()
+            : data.status ? null : undefined,
+        },
+        include: { client: true },
+      });
     });
 
     return res.json(reconciliation);
