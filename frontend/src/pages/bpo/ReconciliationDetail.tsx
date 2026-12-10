@@ -1,3 +1,6 @@
+import StatementImport from "./StatementImport";
+import TransactionMatch, { type CashMovementMatch } from "./TransactionMatch";
+import { formatAccountDate } from "@/lib/financial-accounts";
 import { useAuth } from "@/hooks/useAuth";
 import { useState } from "react";
 import { useLocation } from "wouter";
@@ -65,10 +68,13 @@ interface ReconciliationTransaction {
   document: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED";
   observation: string | null;
+  importKey: string | null;
+  cashFlowMovement: CashMovementMatch | null;
 }
 
 interface ReconciliationDetailData extends Reconciliation {
   transactions: ReconciliationTransaction[];
+  divergences: { id: string; description: string; status: string }[];
 }
 
 export default function ReconciliationDetail() {
@@ -264,6 +270,20 @@ export default function ReconciliationDetail() {
           </Card>
         )}
 
+        <section aria-labelledby="divergences-title" className="mb-8 rounded-lg border bg-card p-5">
+          <h2 id="divergences-title" className="font-semibold">Divergências</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {reconciliation.transactions.filter(t => t.importKey && !t.cashFlowMovement).length} transação(ões) importada(s) sem vínculo.
+          </p>
+          {!!reconciliation.divergences?.length && (
+            <ul className="mt-3 divide-y">
+              {reconciliation.divergences.map(item => (
+                <li key={item.id} className="break-words py-2 text-sm">{item.description} · {item.status}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <Card className="luxury-card bg-ivory border-gold/20">
           <CardHeader>
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -271,6 +291,7 @@ export default function ReconciliationDetail() {
                 Transações
                 <span className="ml-2 text-sm font-normal text-charcoal-light">({filtered.length})</span>
               </CardTitle>
+              {canEdit && reconciliation.status !== "COMPLETED" && <StatementImport reconciliationId={reconciliation.id} />}
               <div className="relative w-full md:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-charcoal-light" />
                 <Input
@@ -295,12 +316,13 @@ export default function ReconciliationDetail() {
                     <TableHead>Categoria</TableHead>
                     <TableHead className="text-right">Valor</TableHead>
                     <TableHead>Status</TableHead>
+                    {canEdit && reconciliation.status !== "COMPLETED" && <TableHead>Vínculo</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((t) => (
                     <TableRow key={t.id} className="border-gold/10 hover:bg-cream/50">
-                      <TableCell>{new Date(t.date).toLocaleDateString("pt-BR")}</TableCell>
+                      <TableCell>{t.importKey ? formatAccountDate(t.date) : new Date(t.date).toLocaleDateString("pt-BR")}</TableCell>
                       <TableCell>{t.description}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={t.type === "CREDIT" ? "border-emerald-300 text-emerald-700" : "border-red-300 text-red-700"}>
@@ -313,10 +335,15 @@ export default function ReconciliationDetail() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={
-                          t.status === "APPROVED" ? "border-emerald-300 text-emerald-700" :
+                          (t.cashFlowMovement || (!t.importKey && t.status === "APPROVED")) ? "border-emerald-300 text-emerald-700" :
                           t.status === "REJECTED" ? "border-red-300 text-red-700" : "border-amber-300 text-amber-700"
-                        }>{t.status}</Badge>
+                        }>{t.cashFlowMovement ? "Conciliada" : t.importKey ? "Pendente" : t.status}</Badge>
                       </TableCell>
+                      {canEdit && reconciliation.status !== "COMPLETED" && (
+                        <TableCell>
+                          <TransactionMatch endpoint={`/reconciliations/${reconciliation.id}/transactions/${t.id}`} movement={t.cashFlowMovement} />
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

@@ -1,3 +1,4 @@
+import { StatementController } from '../controllers/StatementController';
 import { subscriptionMiddleware } from '../middlewares/subscriptionAccess';
 import { Router } from 'express';
 import { ReconciliationController } from '../controllers/ReconciliationController';
@@ -5,6 +6,7 @@ import { authMiddleware, adminMiddleware } from '../middlewares/authMiddleware';
 
 const reconciliationRoutes = Router();
 const reconciliationController = new ReconciliationController();
+const statements = new StatementController();
 
 reconciliationRoutes.use(authMiddleware, subscriptionMiddleware);
 
@@ -13,5 +15,10 @@ reconciliationRoutes.get('/:id', (req, res) => reconciliationController.show(req
 reconciliationRoutes.post('/', adminMiddleware, (req, res) => reconciliationController.create(req, res));
 reconciliationRoutes.put('/:id', adminMiddleware, (req, res) => reconciliationController.update(req, res));
 reconciliationRoutes.delete('/:id', adminMiddleware, (req, res) => reconciliationController.delete(req, res));
+
+reconciliationRoutes.post('/:id/statement/preview', adminMiddleware, (req, res) => statements.preview(req, res));
+reconciliationRoutes.post('/:id/statement', adminMiddleware, (req, res) => statements.import(req, res));
+reconciliationRoutes.get('/:id/transactions/:transactionId/suggestions', adminMiddleware, (req, res) => statements.suggestions(req, res));
+reconciliationRoutes.put('/:id/transactions/:transactionId/link', adminMiddleware, (req, res) => statements.link(req, res));
 
 export { reconciliationRoutes };

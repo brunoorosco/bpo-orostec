@@ -19,6 +19,7 @@ app.use(cors({
   credentials: true,
 }));
 
+app.post(/^\/api\/reconciliations\/[^/]+\/statement(?:\/preview)?\/?$/i, express.json({ limit: '512kb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
