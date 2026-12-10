@@ -1,12 +1,12 @@
 import { subscriptionMiddleware } from '../middlewares/subscriptionAccess';
 import { Router } from 'express';
 import { PlanController } from '../controllers/PlanController';
-import { authMiddleware, adminMiddleware, superAdminMiddleware } from '../middlewares/authMiddleware';
+import { authMiddleware, portfolioAdminMiddleware, superAdminMiddleware } from '../middlewares/authMiddleware';
 
 const planRouter = Router();
 const planController = new PlanController();
 
-planRouter.use(authMiddleware, subscriptionMiddleware, adminMiddleware);
+planRouter.use(authMiddleware, subscriptionMiddleware, portfolioAdminMiddleware);
 
 planRouter.get('/', planController.list);
 planRouter.get('/:id', planController.show);

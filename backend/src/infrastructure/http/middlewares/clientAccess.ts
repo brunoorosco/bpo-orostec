@@ -7,7 +7,13 @@ type Actor = NonNullable<Request['user']>;
 
 export function clientScope(user: Actor): Prisma.ClientWhereInput {
   if (user.role === 'USER') {
-    return { id: user.clientId ?? { in: [] }, isOwnCompany: false };
+    const owner = user.workspaceOwner;
+    if (!owner?.active || owner.role === 'USER') return { id: { in: [] } };
+    return {
+      responsibleId: owner.id,
+      isOwnCompany: false,
+      ...(user.allClients ? {} : { id: { in: user.clientIds } }),
+    };
   }
   return { responsibleId: user.id, isOwnCompany: false };
 }

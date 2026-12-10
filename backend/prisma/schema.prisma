@@ -28,12 +28,20 @@ model User {
   clientId  String?
   client    Client? @relation("ClientAccess", fields: [clientId], references: [id], onDelete: SetNull)
 
+  workspaceOwnerId String?
+  workspaceOwner   User?  @relation("WorkspaceMembers", fields: [workspaceOwnerId], references: [id], onDelete: SetNull)
+  workspaceMembers User[] @relation("WorkspaceMembers")
+  workspaceAdmin   Boolean @default(false)
+  allClients       Boolean @default(false)
+  clientIds        String[] @default([])
+
   // Relações
   auditLogs     AuditLog[]
   clients       Client[]          @relation("ResponsibleUser")
   subscription  SaasSubscription?
 
   @@index([clientId])
+  @@index([workspaceOwnerId])
   @@map("users")
 }
 

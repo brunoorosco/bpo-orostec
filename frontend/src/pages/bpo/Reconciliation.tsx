@@ -42,7 +42,7 @@ interface Reconciliation {
 
 export default function Reconciliation() {
   const { user } = useAuth();
-  const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const canEdit = user?.canEditPortfolio ?? (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN");
   const [reconciliations, setReconciliations] = useState<Reconciliation[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);

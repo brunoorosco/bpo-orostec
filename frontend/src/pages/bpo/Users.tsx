@@ -22,7 +22,9 @@ interface User {
   email: string;
   role: "SUPER_ADMIN" | "ADMIN" | "USER";
   active: boolean;
-  clientId: string | null;
+  workspaceAdmin: boolean;
+  allClients: boolean;
+  clientIds: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -32,11 +34,59 @@ interface UserFormData {
   email: string;
   role: "SUPER_ADMIN" | "ADMIN" | "USER";
   password: string;
-  clientId: string | null;
+  workspaceAdmin: boolean;
+  allClients: boolean;
+  clientIds: string[];
   active: boolean;
 }
 
-const emptyFormData: UserFormData = { name: "", email: "", role: "USER", password: "", clientId: null, active: true };
+const emptyFormData: UserFormData = {
+  name: "", email: "", role: "USER", password: "", active: true,
+  workspaceAdmin: false, allClients: false, clientIds: [],
+};
+
+function PortfolioAccessFields({ form, update, clients }: {
+  form: UserFormData;
+  update: (changes: Partial<UserFormData>) => void;
+  clients: { id: string; name: string }[];
+}) {
+  return (
+    <fieldset className="min-w-0 space-y-4 rounded-lg border p-3">
+      <legend className="px-1 text-sm font-semibold">Permissões da carteira</legend>
+      <div className="space-y-1">
+        <Label htmlFor="workspace-role">Perfil na carteira</Label>
+        <Select value={form.workspaceAdmin ? "admin" : "viewer"} onValueChange={value => update({ workspaceAdmin: value === "admin" })}>
+          <SelectTrigger id="workspace-role" className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="viewer">Consulta</SelectItem>
+            <SelectItem value="admin">Administrador operacional</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center gap-2">
+        <Checkbox id="all-clients" checked={form.allClients} onCheckedChange={checked => update({ allClients: checked === true })} />
+        <Label htmlFor="all-clients">Carteira inteira, incluindo futuros clientes</Label>
+      </div>
+      {!form.allClients && (
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="text-sm font-medium">Clientes selecionados</legend>
+          {clients.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum cliente disponível para selecionar.</p> : (
+            <div className="max-h-40 space-y-2 overflow-y-auto">
+              {clients.map(client => (
+                <div key={client.id} className="flex items-start gap-2 py-1">
+                  <Checkbox id={`access-${client.id}`} checked={form.clientIds.includes(client.id)}
+                    onCheckedChange={checked => update({ clientIds: checked === true
+                      ? [...form.clientIds, client.id] : form.clientIds.filter(id => id !== client.id) })} />
+                  <Label htmlFor={`access-${client.id}`} className="min-w-0 break-words">{client.name}</Label>
+                </div>
+              ))}
+            </div>
+          )}
+        </fieldset>
+      )}
+    </fieldset>
+  );
+}
 
 export default function Users({ platform = false }: { platform?: boolean }) {
   const queryClient = useQueryClient();
@@ -98,7 +148,11 @@ export default function Users({ platform = false }: { platform?: boolean }) {
 
   const openEditDialog = (user: User) => {
     setSelectedUser(user);
-    setFormData({ name: user.name, email: user.email, role: user.role, password: "", clientId: user.clientId, active: user.active });
+    setFormData({
+      name: user.name, email: user.email, role: user.role, password: "", active: user.active,
+      workspaceAdmin: user.workspaceAdmin, allClients: user.allClients,
+      clientIds: (user.clientIds ?? []).filter(id => clients.some(client => client.id === id)),
+    });
     setIsEditDialogOpen(true);
   };
 
@@ -130,7 +184,9 @@ export default function Users({ platform = false }: { platform?: boolean }) {
       email: formData.email,
       role: formData.role,
       active: formData.active,
-      clientId: formData.clientId,
+      workspaceAdmin: formData.workspaceAdmin,
+      allClients: formData.allClients,
+      clientIds: formData.clientIds,
     };
     if (formData.password) payload.password = formData.password;
     updateMutation.mutate({ id: selectedUser.id, data: payload });
@@ -210,9 +266,11 @@ export default function Users({ platform = false }: { platform?: boolean }) {
                           <Mail className="w-4 h-4" />
                           <span className="truncate">{user.email}</span>
                         </div>
-                        {user.clientId && (
-                          <p className="text-xs text-charcoal-light mt-2">
-                            Cliente vinculado: {clientNames.get(user.clientId) ?? "Carregando…"}
+                        {!platform && (
+                          <p className="mt-1 break-words text-xs text-muted-foreground">
+                            {user.workspaceAdmin ? "Administrador operacional" : "Consulta"} · {user.allClients
+                              ? "Carteira inteira"
+                              : (user.clientIds ?? []).map(id => clientNames.get(id)).filter(Boolean).join(", ") || "Sem clientes selecionados"}
                           </p>
                         )}
                       </div>
@@ -246,7 +304,7 @@ export default function Users({ platform = false }: { platform?: boolean }) {
 
         {/* Create Dialog */}
         <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogContent className="sm:max-w-[600px] bg-ivory border-gold/30">
+          <DialogContent className="max-h-[85dvh] grid-cols-1 overflow-y-auto sm:max-w-[600px] bg-ivory border-gold/30">
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
                 Criar Novo Usuário
@@ -269,7 +327,7 @@ export default function Users({ platform = false }: { platform?: boolean }) {
               {platform && (
               <div className="grid gap-2">
                 <Label htmlFor="role" className="text-charcoal font-semibold">Perfil *</Label>
-                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"], clientId: null })}>
+                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"] })}>
                   <SelectTrigger className="bg-cream border-gold/20">
                     <SelectValue />
                   </SelectTrigger>
@@ -280,17 +338,8 @@ export default function Users({ platform = false }: { platform?: boolean }) {
                 </Select>
               </div>
               )}
-              {!platform && (
-                <div className="grid gap-2">
-                  <Label htmlFor="client">Cliente vinculado</Label>
-                  <Select value={formData.clientId ?? ""} onValueChange={(clientId) => setFormData({ ...formData, clientId })}>
-                    <SelectTrigger id="client"><SelectValue placeholder="Selecione um cliente" /></SelectTrigger>
-                    <SelectContent>
-                      {clients.map(client => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              {!platform && <PortfolioAccessFields form={formData} clients={clients}
+                update={changes => setFormData(current => ({ ...current, ...changes }))} />}
               <div className="flex items-center gap-2">
                 <Checkbox id="active" checked={formData.active} onCheckedChange={(active) => setFormData({ ...formData, active: active === true })} />
                 <Label htmlFor="active">Acesso liberado</Label>
@@ -309,7 +358,7 @@ export default function Users({ platform = false }: { platform?: boolean }) {
 
         {/* Edit Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-          <DialogContent className="sm:max-w-[600px] bg-ivory border-gold/30">
+          <DialogContent className="max-h-[85dvh] grid-cols-1 overflow-y-auto sm:max-w-[600px] bg-ivory border-gold/30">
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
                 Editar Usuário
@@ -332,7 +381,7 @@ export default function Users({ platform = false }: { platform?: boolean }) {
               {platform && (
               <div className="grid gap-2">
                 <Label htmlFor="edit-role" className="text-charcoal font-semibold">Perfil *</Label>
-                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"], clientId: null })}>
+                <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"] })}>
                   <SelectTrigger className="bg-cream border-gold/20">
                     <SelectValue />
                   </SelectTrigger>
@@ -343,17 +392,8 @@ export default function Users({ platform = false }: { platform?: boolean }) {
                 </Select>
               </div>
               )}
-              {!platform && (
-                <div className="grid gap-2">
-                  <Label htmlFor="edit-client">Cliente vinculado</Label>
-                  <Select value={formData.clientId ?? ""} onValueChange={(clientId) => setFormData({ ...formData, clientId })}>
-                    <SelectTrigger id="edit-client"><SelectValue placeholder="Selecione um cliente" /></SelectTrigger>
-                    <SelectContent>
-                      {clients.map(client => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              {!platform && <PortfolioAccessFields form={formData} clients={clients}
+                update={changes => setFormData(current => ({ ...current, ...changes }))} />}
               <div className="flex items-center gap-2">
                 <Checkbox id="edit-active" checked={formData.active} onCheckedChange={(active) => setFormData({ ...formData, active: active === true })} />
                 <Label htmlFor="edit-active">Acesso liberado</Label>

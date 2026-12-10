@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../../database/prisma/PrismaClient';
-import { requireClient } from '../middlewares/clientAccess';
+import { clientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const userFields = {
@@ -13,6 +13,9 @@ const userFields = {
   role: true,
   active: true,
   clientId: true,
+  workspaceAdmin: true,
+  allClients: true,
+  clientIds: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -23,28 +26,55 @@ const userInput = z.object({
   password: z.string().min(6).refine(password => Buffer.byteLength(password) <= 72),
   role: z.enum(['USER', 'ADMIN', 'SUPER_ADMIN']),
   active: z.boolean(),
-  clientId: z.string().min(1).nullable(),
+  clientId: z.string().min(1).nullable().optional(),
+  workspaceAdmin: z.boolean().optional(),
+  allClients: z.boolean().optional(),
+  clientIds: z.array(z.string().min(1)).optional(),
 });
 
-const createInput = userInput.partial({ role: true, active: true, clientId: true });
+const createInput = userInput.partial({ role: true, active: true });
 
 export class UserController {
   constructor(private readonly platform = false) {}
 
   private managedUsers(actor: NonNullable<Request['user']>): Prisma.UserWhereInput {
     if (this.platform) return { role: { in: ['ADMIN', 'SUPER_ADMIN'] } };
-    return { role: 'USER', client: { responsibleId: actor.id, isOwnCompany: false } };
+    return { role: 'USER', workspaceOwnerId: actor.id };
   }
 
-  private async validateAssignment(actor: NonNullable<Request['user']>, role: string, clientId: string | null) {
+  private async workspaceAccess(
+    actor: NonNullable<Request['user']>,
+    role: string,
+    active: boolean,
+    input: Partial<z.infer<typeof userInput>>,
+    current?: { clientIds: string[]; allClients: boolean; workspaceAdmin: boolean },
+  ) {
     if (this.platform) {
-      if (role === 'USER' || clientId) throw new AppError('Selecione um perfil administrativo da plataforma', 400);
-      return;
+      if (role === 'USER' || input.clientId) throw new AppError('Selecione um perfil administrativo da plataforma', 400);
+      return {};
     }
 
-    if (role !== 'USER') throw new AppError('Selecione o perfil de usuário vinculado ao cliente', 403);
-    if (!clientId) throw new AppError('Selecione um cliente do seu espaço', 400);
-    await requireClient(actor, clientId);
+    if (role !== 'USER') throw new AppError('Use um perfil de acesso da carteira.', 403);
+    const allClients = input.allClients ?? (input.clientId !== undefined ? false : current?.allClients ?? false);
+    const legacyIds = input.clientId === undefined ? current?.clientIds ?? [] : input.clientId ? [input.clientId] : [];
+    const requested = allClients ? [] : [...new Set(input.clientIds ?? legacyIds)];
+    const clients = requested.length ? await prisma.client.findMany({
+      where: { AND: [clientScope(actor), { id: { in: requested } }] },
+      select: { id: true },
+    }) : [];
+    if (clients.length !== requested.length && (input.clientIds !== undefined || input.clientId !== undefined)) {
+      throw new AppError('Selecione apenas clientes da sua carteira.', 404);
+    }
+    if (!allClients && !clients.length && active) {
+      throw new AppError('Selecione pelo menos um cliente para liberar o acesso.', 400);
+    }
+    return {
+      workspaceOwnerId: actor.id,
+      workspaceAdmin: input.workspaceAdmin ?? current?.workspaceAdmin ?? false,
+      allClients,
+      clientIds: clients.map(client => client.id),
+      clientId: clients.length === 1 ? clients[0].id : null,
+    };
   }
 
   async list(req: Request, res: Response) {
@@ -67,12 +97,11 @@ export class UserController {
 
   async create(req: Request, res: Response) {
     const actor = req.user!;
-    const { name, email, password, role = this.platform ? 'ADMIN' : 'USER', active = true, clientId = null } =
-      createInput.parse(req.body);
-
-    await this.validateAssignment(actor, role, clientId);
+    const input = createInput.parse(req.body);
+    const { name, email, password, role = this.platform ? 'ADMIN' : 'USER', active = true } = input;
+    const access = await this.workspaceAccess(actor, role, active, input);
     const user = await prisma.user.create({
-      data: { name, email, password: await bcrypt.hash(password, 10), role, active, clientId },
+      data: { name, email, password: await bcrypt.hash(password, 10), role, active, ...access },
       select: userFields,
     });
     return res.status(201).json(user);
@@ -87,11 +116,10 @@ export class UserController {
 
     const role = input.role ?? current.role;
     const active = input.active ?? current.active;
-    const clientId = input.clientId === undefined ? current.clientId : input.clientId;
     if (current.id === actor.id && (role !== current.role || !active)) {
       throw new AppError('Você precisa manter seu próprio acesso administrativo ativo', 400);
     }
-    await this.validateAssignment(actor, role, clientId);
+    const access = await this.workspaceAccess(actor, role, active, input, current);
 
     const user = await prisma.user.update({
       where,
@@ -100,7 +128,7 @@ export class UserController {
         email: input.email,
         role: input.role,
         active: input.active,
-        clientId: input.clientId,
+        ...access,
         password: input.password ? await bcrypt.hash(input.password, 10) : undefined,
         ...(input.email && input.email !== current.email ? { googleId: null } : {}),
       },

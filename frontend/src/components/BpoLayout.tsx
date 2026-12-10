@@ -118,7 +118,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
 
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const isAdmin = user?.role === "ADMIN";
-  const roleLabel = isSuperAdmin ? "Super-admin" : isAdmin ? "Administrador do espaço" : "Acesso de consulta";
+  const roleLabel = isSuperAdmin ? "Super-admin" : isAdmin ? "Administrador do espaço" : user?.canEditPortfolio ? "Administrador operacional" : "Acesso de consulta";
   const workspaceMenuItems = [
     ...bpoMenuItems,
     ...(isAdmin || isSuperAdmin ? [{ icon: Building2, label: "Minha empresa", path: "/bpo/minha-empresa" }] : []),
