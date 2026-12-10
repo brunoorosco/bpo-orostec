@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api-client";
 import { currency, formatAccountDate } from "@/lib/financial-accounts";
 
@@ -15,8 +16,9 @@ export interface CashMovementMatch {
 export default function TransactionMatch({ endpoint, movement }: { endpoint: string; movement: CashMovementMatch | null }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const suggestions = useQuery({
-    queryKey: ["reconciliation-suggestions", endpoint],
+    queryKey: ["reconciliation-suggestions", user?.email, endpoint],
     queryFn: async ({ signal }) => (await api.get<CashMovementMatch[]>(`${endpoint}/suggestions`, { signal })).data,
     enabled: open && !movement,
     staleTime: 0,

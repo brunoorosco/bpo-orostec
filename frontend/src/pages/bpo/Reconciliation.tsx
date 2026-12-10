@@ -78,7 +78,7 @@ export default function Reconciliation() {
       setLoading(true);
       const [reconciliationsRes, clientsRes] = await Promise.all([
         api.get<Reconciliation[]>('/reconciliations'),
-        api.get<Client[]>('/clients'),
+        api.get<Client[]>('/clients', { params: { scope: 'portfolio' } }),
       ]);
 
       setReconciliations(reconciliationsRes.data);

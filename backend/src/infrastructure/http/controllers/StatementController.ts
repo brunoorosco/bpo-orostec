@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../database/prisma/PrismaClient';
-import { clientScope } from '../middlewares/clientAccess';
+import { portfolioClientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 import { normalized, parseStatement } from './bankStatement';
 
@@ -12,7 +12,7 @@ const statementInput = z.object({
 });
 
 function reconciliationScope(req: Request) {
-  return { id: z.string().parse(req.params.id), client: clientScope(req.user!) };
+  return { id: z.string().parse(req.params.id), client: portfolioClientScope(req.user!) };
 }
 
 async function lockOpenReconciliation(tx: Prisma.TransactionClient, where: ReturnType<typeof reconciliationScope>) {

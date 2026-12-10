@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
-import { cashFlowClientScope, clientScope } from '../middlewares/clientAccess';
+import { cashFlowClientScope, clientScope, portfolioClientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -94,7 +94,8 @@ export class ClientController {
   async list(req: Request, res: Response) {
     const { search, status } = req.query;
 
-    const scope = req.query.includeOwnCompany === 'true' ? cashFlowClientScope : clientScope;
+    const scope = req.query.scope === 'portfolio' ? portfolioClientScope
+      : req.query.includeOwnCompany === 'true' ? cashFlowClientScope : clientScope;
     const where: Prisma.ClientWhereInput = { AND: scope(req.user!) };
 
     if (search) {
@@ -144,6 +145,7 @@ export class ClientController {
           },
         },
         reconciliations: {
+          where: { client: portfolioClientScope(req.user!) },
           take: 5,
           orderBy: { createdAt: 'desc' },
         },
