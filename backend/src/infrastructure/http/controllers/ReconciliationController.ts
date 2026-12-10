@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
-import { clientScope, requireClient } from '../middlewares/clientAccess';
+import { portfolioClientScope, requirePortfolioClient } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -20,7 +20,7 @@ const createReconciliationSchema = z.object({
 export class ReconciliationController {
   async list(req: Request, res: Response) {
     const { clientId, status } = req.query;
-    const scope = { client: clientScope(req.user!) };
+    const scope = { client: portfolioClientScope(req.user!) };
 
     const where: any = { ...scope };
 
@@ -58,7 +58,7 @@ export class ReconciliationController {
 
   async show(req: Request, res: Response) {
     const id = z.string().parse(req.params.id);
-    const scope = { client: clientScope(req.user!) };
+    const scope = { client: portfolioClientScope(req.user!) };
 
     const where: any = { id, ...scope };
 
@@ -86,7 +86,7 @@ export class ReconciliationController {
   async create(req: Request, res: Response) {
     const data = createReconciliationSchema.parse(req.body);
 
-    await requireClient(req.user!, data.clientId);
+    await requirePortfolioClient(req.user!, data.clientId);
 
     const reconciliation = await prisma.reconciliation.create({
       data: {
@@ -117,10 +117,10 @@ export class ReconciliationController {
     }).parse(req.body);
 
     if (data.clientId) {
-      await requireClient(req.user!, data.clientId);
+      await requirePortfolioClient(req.user!, data.clientId);
     }
 
-    const scope = { client: clientScope(req.user!) };
+    const scope = { client: portfolioClientScope(req.user!) };
     const where: any = { id, ...scope };
 
     const reconciliation = await prisma.$transaction(async tx => {
@@ -151,7 +151,7 @@ export class ReconciliationController {
   async delete(req: Request, res: Response) {
     const id = z.string().parse(req.params.id);
 
-    const scope = { client: clientScope(req.user!) };
+    const scope = { client: portfolioClientScope(req.user!) };
     const where: any = { id, ...scope };
 
     const existing = await prisma.reconciliation.findFirst({ where });

@@ -96,7 +96,7 @@ export default function ReconciliationDetail() {
   });
 
   const { data: reconciliation, isLoading } = useQuery<ReconciliationDetailData>({
-    queryKey: ["reconciliations", id],
+    queryKey: ["reconciliations", user?.email, id],
     queryFn: async () => (await api.get(`/reconciliations/${id}`)).data,
     enabled: !!id,
   });
