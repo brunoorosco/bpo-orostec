@@ -151,7 +151,11 @@ export class ClientController {
   async create(req: Request, res: Response) {
     const data = createClientSchema.parse(req.body);
 
-    const ownerId = req.user!.id;
+    const actor = req.user!;
+    const ownerId = actor.role === 'USER' ? actor.workspaceOwner?.id : actor.id;
+    if (!ownerId || (actor.role === 'USER' && !actor.allClients)) {
+      throw new AppError('O cadastro de clientes exige acesso à carteira inteira.', 403);
+    }
     const client = await prisma.$transaction(async tx => {
       await enforceClientLimit(tx, ownerId);
       return tx.client.create({

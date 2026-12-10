@@ -1,3 +1,4 @@
+import { canManagePortfolio } from '../middlewares/authMiddleware'
 import { Request, Response } from 'express'
 import { PrismaClient } from '../../../infrastructure/database/prisma/PrismaClient'
 import bcrypt from 'bcryptjs'
@@ -109,7 +110,14 @@ export class AuthController {
       },
     })
 
-    return res.json({ ...user, requiresSubscription: subscriptionRequired(req.user!) })
+    const actor = req.user!
+    const canEditPortfolio = canManagePortfolio(actor)
+    return res.json({
+      ...user,
+      requiresSubscription: subscriptionRequired(actor),
+      canEditPortfolio,
+      canCreatePortfolioClients: canEditPortfolio && (actor.role !== 'USER' || actor.allClients),
+    })
   }
 
   async google(req: Request, res: Response) {

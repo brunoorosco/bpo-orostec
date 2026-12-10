@@ -79,7 +79,7 @@ interface ReconciliationDetailData extends Reconciliation {
 
 export default function ReconciliationDetail() {
   const { user } = useAuth();
-  const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const canEdit = user?.canEditPortfolio ?? (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN");
   const [loc, navigate] = useLocation();
   const id = loc.split("/").filter(Boolean).pop() || null;
   const queryClient = useQueryClient();

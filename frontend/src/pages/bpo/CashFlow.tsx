@@ -82,7 +82,7 @@ function buildMonthlyData(movements: CashFlowMovement[]): MonthlyData[] {
 
 export default function CashFlow() {
   const { user } = useAuth();
-  const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const canEdit = user?.canEditPortfolio ?? (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN");
   const [chosenClient, setChosenClient] = useState("");
   const queryClient = useQueryClient();
   const [selectedPeriod, setSelectedPeriod] = useState("30");
@@ -251,7 +251,7 @@ export default function CashFlow() {
               <p role="alert">Não foi possível carregar os caixas.</p>
               <Button variant="outline" onClick={() => void targets.refetch()}>Tentar novamente</Button>
             </>
-          ) : canEdit ? (
+          ) : user?.role === "ADMIN" || user?.role === "SUPER_ADMIN" ? (
             <>
               <p>Cadastre os dados da sua empresa para começar a registrar entradas e saídas.</p>
               <Button asChild><Link href="/bpo/minha-empresa">Cadastrar minha empresa</Link></Button>

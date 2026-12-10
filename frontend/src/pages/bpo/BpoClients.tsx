@@ -41,7 +41,8 @@ interface Plan {
 export default function BpoClients() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
-  const canEdit = user?.role === "ADMIN" || isSuperAdmin;
+  const canEdit = user?.canEditPortfolio ?? (user?.role === "ADMIN" || isSuperAdmin);
+  const canCreate = user?.canCreatePortfolioClients ?? canEdit;
   const [clients, setClients] = useState<Client[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -287,7 +288,7 @@ export default function BpoClients() {
           <h1 className="text-3xl md:text-4xl font-bold text-charcoal" style={{ fontFamily: "'Playfair Display', serif" }}>
             Clientes BPO
           </h1>
-          {canEdit && (<Button
+          {canCreate && (<Button
             onClick={openCreateDialog} 
             className="bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-300 shadow-lg hover:shadow-xl"
           >

@@ -25,7 +25,7 @@ const statuses = [
 
 export default function FinancialAccounts() {
   const { user } = useAuth();
-  const canEdit = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const canEdit = user?.canEditPortfolio ?? (user?.role === "ADMIN" || user?.role === "SUPER_ADMIN");
   const search = useSearch();
   const requestedStatus = new URLSearchParams(search).get("status");
   const [statusFilter, setStatus] = useState<string>();

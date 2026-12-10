@@ -3,6 +3,20 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../../database/prisma/PrismaClient';
 import { AppError } from './errorHandler';
 
+type SubscriptionAccess = {
+  status: string;
+  trialEndsAt: Date | null;
+  currentPeriodEnd: Date;
+  plan: { maxClients: number };
+};
+
+const subscriptionFields = {
+  status: true,
+  trialEndsAt: true,
+  currentPeriodEnd: true,
+  plan: { select: { maxClients: true } },
+} as const;
+
 declare global {
   namespace Express {
     interface Request {
@@ -12,11 +26,16 @@ declare global {
         role: 'SUPER_ADMIN' | 'ADMIN' | 'USER';
         clientId: string | null;
         selfRegistered: boolean;
-        subscription: {
-          status: string;
-          trialEndsAt: Date | null;
-          currentPeriodEnd: Date;
-          plan: { maxClients: number };
+        subscription: SubscriptionAccess | null;
+        workspaceAdmin: boolean;
+        allClients: boolean;
+        clientIds: string[];
+        workspaceOwner: {
+          id: string;
+          active: boolean;
+          role: 'SUPER_ADMIN' | 'ADMIN' | 'USER';
+          selfRegistered: boolean;
+          subscription: SubscriptionAccess | null;
         } | null;
       };
     }
@@ -44,11 +63,10 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     where: { id: userId },
     select: {
       id: true, email: true, role: true, active: true, clientId: true, selfRegistered: true,
-      subscription: {
-        select: {
-          status: true, trialEndsAt: true, currentPeriodEnd: true,
-          plan: { select: { maxClients: true } },
-        },
+      workspaceAdmin: true, allClients: true, clientIds: true,
+      subscription: { select: subscriptionFields },
+      workspaceOwner: {
+        select: { id: true, active: true, role: true, selfRegistered: true, subscription: { select: subscriptionFields } },
       },
     },
   });
@@ -70,6 +88,18 @@ export function adminMiddleware(req: Request, res: Response, next: NextFunction)
     throw new AppError('Acesso negado. Apenas administradores.', 403);
   }
 
+  return next();
+}
+
+export function canManagePortfolio(user: NonNullable<Request['user']>) {
+  return user.role !== 'USER' || Boolean(
+    user.workspaceAdmin && user.workspaceOwner?.active && user.workspaceOwner.role !== 'USER',
+  );
+}
+
+export function portfolioAdminMiddleware(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) throw new AppError('Não autorizado', 401);
+  if (!canManagePortfolio(req.user)) throw new AppError('Acesso de consulta. A operação exige permissão de administração.', 403);
   return next();
 }
 

@@ -95,6 +95,9 @@ function ProtectedRoute({
     return <p className="min-h-screen grid place-items-center">Verificando acesso…</p>;
   }
 
+  if (session.data.requiresSubscription && session.data.role === "USER") {
+    return <p role="alert" className="min-h-screen grid place-items-center px-6 text-center">A assinatura da sua carteira está inativa. Entre em contato com o responsável.</p>;
+  }
   if (session.data.requiresSubscription && !allowExpiredSubscription) {
     return <Redirect to="/dashboard/subscription" />;
   }
