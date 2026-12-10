@@ -38,13 +38,14 @@ interface UserFormData {
 
 const emptyFormData: UserFormData = { name: "", email: "", role: "USER", password: "", clientId: null, active: true };
 
-export default function Users() {
+export default function Users({ platform = false }: { platform?: boolean }) {
   const queryClient = useQueryClient();
   const { user: actor } = useAuth();
-  const isSuperAdmin = actor?.role.toUpperCase() === "SUPER_ADMIN";
+  const endpoint = platform ? "/users/platform" : "/users";
   const { data: clients = [] } = useQuery({
     queryKey: ["access-clients", actor?.email],
     queryFn: () => clientsAPI.list(),
+    enabled: !platform,
   });
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -54,12 +55,12 @@ export default function Users() {
   const [formData, setFormData] = useState<UserFormData>(emptyFormData);
 
   const { data: users = [], isLoading } = useQuery<User[]>({
-    queryKey: ["users"],
-    queryFn: async () => (await api.get<User[]>("/users")).data,
+    queryKey: ["users", actor?.email, endpoint],
+    queryFn: async () => (await api.get<User[]>(endpoint)).data,
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: UserFormData) => (await api.post<User>("/users", data)).data,
+    mutationFn: async (data: UserFormData) => (await api.post<User>(endpoint, data)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       toast.success("Usuário criado com sucesso!");
@@ -71,7 +72,7 @@ export default function Users() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<UserFormData> }) =>
-      (await api.put<User>(`/users/${id}`, data)).data,
+      (await api.put<User>(`${endpoint}/${id}`, data)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       toast.success("Usuário atualizado com sucesso!");
@@ -84,7 +85,7 @@ export default function Users() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await api.delete(`/users/${id}`);
+      await api.delete(`${endpoint}/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -153,11 +154,14 @@ export default function Users() {
         <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h1 className="text-3xl md:text-4xl font-bold text-charcoal mb-2" style={{ fontFamily: "'Playfair Display', serif" }}>
-              Gestão de Usuários
+              {platform ? "Administradores da plataforma" : "Usuários dos clientes"}
             </h1>
-            <p className="text-charcoal-light">{isSuperAdmin ? "Gerencie os acessos da plataforma" : "Libere ou revogue o acesso dos usuários dos seus clientes"}</p>
+            <p className="text-charcoal-light">{platform ? "Gerencie os acessos da plataforma" : "Libere ou revogue o acesso dos usuários dos seus clientes"}</p>
           </div>
-          <Button onClick={() => setIsCreateDialogOpen(true)} className="bg-gold hover:bg-gold-light text-emerald-dark font-semibold">
+          <Button onClick={() => {
+            setFormData({ ...emptyFormData, role: platform ? "ADMIN" : "USER" });
+            setIsCreateDialogOpen(true);
+          }} className="bg-gold hover:bg-gold-light text-emerald-dark font-semibold">
             <Plus className="w-4 h-4 mr-2" />
             Novo Usuário
           </Button>
@@ -262,7 +266,7 @@ export default function Users() {
                 <Label htmlFor="password" className="text-charcoal font-semibold">Senha *</Label>
                 <Input id="password" type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" className="bg-cream border-gold/20" />
               </div>
-              {isSuperAdmin && (
+              {platform && (
               <div className="grid gap-2">
                 <Label htmlFor="role" className="text-charcoal font-semibold">Perfil *</Label>
                 <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"], clientId: null })}>
@@ -270,14 +274,13 @@ export default function Users() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USER">Usuário</SelectItem>
                     <SelectItem value="ADMIN">Administrador</SelectItem>
                     <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               )}
-              {formData.role === "USER" && (
+              {!platform && (
                 <div className="grid gap-2">
                   <Label htmlFor="client">Cliente vinculado</Label>
                   <Select value={formData.clientId ?? ""} onValueChange={(clientId) => setFormData({ ...formData, clientId })}>
@@ -326,7 +329,7 @@ export default function Users() {
                 <Label htmlFor="edit-password" className="text-charcoal font-semibold">Nova Senha (deixe em branco para manter)</Label>
                 <Input id="edit-password" type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" className="bg-cream border-gold/20" />
               </div>
-              {isSuperAdmin && (
+              {platform && (
               <div className="grid gap-2">
                 <Label htmlFor="edit-role" className="text-charcoal font-semibold">Perfil *</Label>
                 <Select value={formData.role} onValueChange={(value) => setFormData({ ...formData, role: value as UserFormData["role"], clientId: null })}>
@@ -334,14 +337,13 @@ export default function Users() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USER">Usuário</SelectItem>
                     <SelectItem value="ADMIN">Administrador</SelectItem>
                     <SelectItem value="SUPER_ADMIN">Super Admin</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               )}
-              {formData.role === "USER" && (
+              {!platform && (
                 <div className="grid gap-2">
                   <Label htmlFor="edit-client">Cliente vinculado</Label>
                   <Select value={formData.clientId ?? ""} onValueChange={(clientId) => setFormData({ ...formData, clientId })}>

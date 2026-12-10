@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/useAuth";
 import ClientSelect from "@/components/ClientSelect";
 import { balanceTextColor } from "@/lib/finance-colors";
 import { useState } from "react";
@@ -40,13 +41,14 @@ function periodLabel(value: string) {
 }
 
 export default function Reports() {
+  const { user } = useAuth();
   const search = useSearch();
   const [selectedClient, setSelectedClient] = useState("");
   const months = monthOptions();
   const [selectedMonth, setSelectedMonth] = useState(months[0].value);
   const [downloading, setDownloading] = useState(false);
 
-  const clients = useQuery({ queryKey: ["cash-flow-targets"], queryFn: () => clientsAPI.list({ includeOwnCompany: true }), refetchOnWindowFocus: true });
+  const clients = useQuery({ queryKey: ["cash-flow-targets", user?.email], queryFn: () => clientsAPI.list({ includeOwnCompany: true }), refetchOnWindowFocus: true });
   const available = clients.data ?? [];
   const hasClients = available.some(client => !client.isOwnCompany);
   const requestedClient = selectedClient || new URLSearchParams(search).get("clientId");
@@ -61,7 +63,7 @@ export default function Reports() {
   const params = { clientId, ...range };
 
   const report = useQuery({
-    queryKey: ["cash-flow-report", params],
+    queryKey: ["cash-flow-report", user?.email, params],
     queryFn: async ({ signal }) => (await api.get<CashFlowReport>("/reports/cashflow/data", { params, signal })).data,
     enabled: !!clientId,
     staleTime: 0,

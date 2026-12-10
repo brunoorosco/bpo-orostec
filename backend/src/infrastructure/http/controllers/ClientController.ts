@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
-import { cashFlowClientScope, clientScope, portfolioClientScope } from '../middlewares/clientAccess';
+import { cashFlowClientScope, clientScope } from '../middlewares/clientAccess';
 import { AppError } from '../middlewares/errorHandler';
 
 const prisma = PrismaClient.getInstance();
@@ -16,22 +16,9 @@ const createClientSchema = z.object({
   plan: z.string(),
   monthlyValue: z.number().nonnegative(),
   notes: z.string().optional(),
-  responsibleId: z.string().optional(),
 });
 
 const updateClientSchema = createClientSchema.partial();
-
-async function resolveResponsible(req: Request, requestedId?: string) {
-  const actor = req.user!;
-  if (actor.role !== 'SUPER_ADMIN' || !requestedId) return undefined;
-
-  const responsible = await prisma.user.findFirst({
-    where: { id: requestedId, role: { in: ['ADMIN', 'SUPER_ADMIN'] }, active: true },
-    select: { id: true },
-  });
-  if (!responsible) throw new AppError('Selecione um administrador ativo', 400);
-  return responsible.id;
-}
 
 function handleDuplicateClient(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -94,8 +81,7 @@ export class ClientController {
   async list(req: Request, res: Response) {
     const { search, status } = req.query;
 
-    const scope = req.query.scope === 'portfolio' ? portfolioClientScope
-      : req.query.includeOwnCompany === 'true' ? cashFlowClientScope : clientScope;
+    const scope = req.query.includeOwnCompany === 'true' ? cashFlowClientScope : clientScope;
     const where: Prisma.ClientWhereInput = { AND: scope(req.user!) };
 
     if (search) {
@@ -145,7 +131,6 @@ export class ClientController {
           },
         },
         reconciliations: {
-          where: { client: portfolioClientScope(req.user!) },
           take: 5,
           orderBy: { createdAt: 'desc' },
         },
@@ -164,9 +149,9 @@ export class ClientController {
   }
 
   async create(req: Request, res: Response) {
-    const { responsibleId, ...data } = createClientSchema.parse(req.body);
+    const data = createClientSchema.parse(req.body);
 
-    const ownerId = await resolveResponsible(req, responsibleId) ?? req.user!.id;
+    const ownerId = req.user!.id;
     const client = await prisma.$transaction(async tx => {
       await enforceClientLimit(tx, ownerId);
       return tx.client.create({
@@ -180,7 +165,7 @@ export class ClientController {
 
   async update(req: Request, res: Response) {
     const id = z.string().parse(req.params.id);
-    const { responsibleId, ...data } = updateClientSchema.parse(req.body);
+    const data = updateClientSchema.parse(req.body);
 
     const where: any = { id, AND: clientScope(req.user!) };
 
@@ -190,16 +175,10 @@ export class ClientController {
       throw new AppError('Cliente não encontrado', 404);
     }
 
-    const ownerId = await resolveResponsible(req, responsibleId);
-    const client = await prisma.$transaction(async tx => {
-      if (ownerId && ownerId !== clientExists.responsibleId) {
-        await enforceClientLimit(tx, ownerId);
-      }
-      return tx.client.update({
-        where,
-        data: { ...data, responsibleId: ownerId },
-        include: { responsible: { select: { id: true, name: true, email: true } } },
-      });
+    const client = await prisma.client.update({
+      where,
+      data,
+      include: { responsible: { select: { id: true, name: true, email: true } } },
     }).catch(handleDuplicateClient);
 
     return res.json(client);

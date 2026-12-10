@@ -28,33 +28,28 @@ const userInput = z.object({
 
 const createInput = userInput.partial({ role: true, active: true, clientId: true });
 
-function managedUsers(actor: NonNullable<Request['user']>): Prisma.UserWhereInput {
-  if (actor.role === 'SUPER_ADMIN') return {};
-  return { role: 'USER', client: { responsibleId: actor.id, isOwnCompany: false } };
-}
-
-async function validateAssignment(
-  actor: NonNullable<Request['user']>,
-  role: string,
-  clientId: string | null,
-  active: boolean,
-) {
-  if (actor.role !== 'SUPER_ADMIN' && role !== 'USER') {
-    throw new AppError('Apenas o super-admin pode atribuir esse perfil', 403);
-  }
-  if (role !== 'USER' && clientId) {
-    throw new AppError('O vínculo com cliente é destinado ao perfil Usuário', 400);
-  }
-  if (role === 'USER' && active && !clientId) {
-    throw new AppError('Selecione o cliente para liberar o acesso', 400);
-  }
-  if (clientId) await requireClient(actor, clientId);
-}
-
 export class UserController {
+  constructor(private readonly platform = false) {}
+
+  private managedUsers(actor: NonNullable<Request['user']>): Prisma.UserWhereInput {
+    if (this.platform) return { role: { in: ['ADMIN', 'SUPER_ADMIN'] } };
+    return { role: 'USER', client: { responsibleId: actor.id, isOwnCompany: false } };
+  }
+
+  private async validateAssignment(actor: NonNullable<Request['user']>, role: string, clientId: string | null) {
+    if (this.platform) {
+      if (role === 'USER' || clientId) throw new AppError('Selecione um perfil administrativo da plataforma', 400);
+      return;
+    }
+
+    if (role !== 'USER') throw new AppError('Selecione o perfil de usuário vinculado ao cliente', 403);
+    if (!clientId) throw new AppError('Selecione um cliente do seu espaço', 400);
+    await requireClient(actor, clientId);
+  }
+
   async list(req: Request, res: Response) {
     const users = await prisma.user.findMany({
-      where: managedUsers(req.user!),
+      where: this.managedUsers(req.user!),
       select: userFields,
       orderBy: { name: 'asc' },
     });
@@ -63,7 +58,7 @@ export class UserController {
 
   async show(req: Request, res: Response) {
     const user = await prisma.user.findFirst({
-      where: { id: z.string().parse(req.params.id), AND: managedUsers(req.user!) },
+      where: { id: z.string().parse(req.params.id), AND: this.managedUsers(req.user!) },
       select: userFields,
     });
     if (!user) throw new AppError('Usuário não encontrado', 404);
@@ -72,13 +67,10 @@ export class UserController {
 
   async create(req: Request, res: Response) {
     const actor = req.user!;
-    const { name, email, password, role = 'USER', active = true, clientId = null } =
+    const { name, email, password, role = this.platform ? 'ADMIN' : 'USER', active = true, clientId = null } =
       createInput.parse(req.body);
 
-    await validateAssignment(actor, role, clientId, active);
-    if (actor.role === 'ADMIN' && !clientId) {
-      throw new AppError('Selecione um cliente do seu espaço', 400);
-    }
+    await this.validateAssignment(actor, role, clientId);
     const user = await prisma.user.create({
       data: { name, email, password: await bcrypt.hash(password, 10), role, active, clientId },
       select: userFields,
@@ -88,7 +80,7 @@ export class UserController {
 
   async update(req: Request, res: Response) {
     const actor = req.user!;
-    const where = { id: z.string().parse(req.params.id), AND: managedUsers(actor) };
+    const where = { id: z.string().parse(req.params.id), AND: this.managedUsers(actor) };
     const input = userInput.partial().parse(req.body);
     const current = await prisma.user.findFirst({ where, select: userFields });
     if (!current) throw new AppError('Usuário não encontrado', 404);
@@ -99,12 +91,7 @@ export class UserController {
     if (current.id === actor.id && (role !== current.role || !active)) {
       throw new AppError('Você precisa manter seu próprio acesso administrativo ativo', 400);
     }
-    if (actor.role === 'ADMIN' && !clientId) {
-      throw new AppError('Selecione um cliente do seu espaço', 400);
-    }
-    if (input.role !== undefined || input.clientId !== undefined || input.active === true) {
-      await validateAssignment(actor, role, clientId, active);
-    }
+    await this.validateAssignment(actor, role, clientId);
 
     const user = await prisma.user.update({
       where,
@@ -128,7 +115,7 @@ export class UserController {
       throw new AppError('Você precisa manter seu próprio acesso administrativo', 400);
     }
     const result = await prisma.user.deleteMany({
-      where: { id: z.string().parse(req.params.id), AND: managedUsers(actor) },
+      where: { id: z.string().parse(req.params.id), AND: this.managedUsers(actor) },
     });
     if (!result.count) throw new AppError('Usuário não encontrado', 404);
     return res.status(204).send();

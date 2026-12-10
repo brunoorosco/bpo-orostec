@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { PrismaClient } from '../../database/prisma/PrismaClient';
 import { MercadoPagoConfig, PreApproval } from 'mercadopago';
@@ -451,7 +452,7 @@ export class SaasController {
   async adminListUsers(req: Request, res: Response) {
     const { search, hasSubscription } = req.query as Record<string, string | undefined>;
 
-    const where: any = {};
+    const where: Prisma.UserWhereInput = { role: { in: ['ADMIN', 'SUPER_ADMIN'] } };
 
     if (hasSubscription === 'true') {
       where.subscription = { isNot: null };
@@ -466,9 +467,11 @@ export class SaasController {
 
     const users = await prisma.user.findMany({
       where,
-      include: {
+      select: {
+        id: true, name: true, email: true, role: true, active: true, createdAt: true,
         subscription: {
-          include: {
+          select: {
+            id: true, status: true, trialEndsAt: true, currentPeriodEnd: true,
             plan: {
               select: { id: true, name: true, price: true },
             },
@@ -487,8 +490,8 @@ export class SaasController {
   async adminUserPayments(req: Request, res: Response) {
     const userId = z.string().parse(req.params.userId);
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
+    const user = await prisma.user.findFirst({
+      where: { id: userId, role: { in: ['ADMIN', 'SUPER_ADMIN'] } },
       select: { id: true, name: true, email: true },
     });
 

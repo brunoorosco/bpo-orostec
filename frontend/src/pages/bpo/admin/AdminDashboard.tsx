@@ -97,7 +97,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-3 mb-8">
-          <Button asChild><Link href="/bpo/users">Gerenciar usuários e acessos</Link></Button>
+          <Button asChild><Link href="/bpo/admin/users">Gerenciar administradores</Link></Button>
           <Button variant="outline" asChild><Link href="/bpo/admin/assinantes">Ver assinantes</Link></Button>
         </div>
 

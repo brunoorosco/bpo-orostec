@@ -94,7 +94,7 @@ export default function CashFlow() {
   const [isLoading, setIsLoading] = useState(false);
   const [typeFilter, setTypeFilter] = useState<string>("todos");
   const targets = useQuery({
-    queryKey: ["cash-flow-targets"],
+    queryKey: ["cash-flow-targets", user?.email],
     queryFn: () => clientsAPI.list({ includeOwnCompany: true }),
   });
   const available = targets.data ?? [];
@@ -103,7 +103,7 @@ export default function CashFlow() {
   const selected = available.find(client => client.id === chosenClient) ?? company ?? available[0];
   const selectedClient = selected?.id ?? "";
   const cashFlow = useQuery({
-    queryKey: ["cash-flow-movements", selectedClient],
+    queryKey: ["cash-flow-movements", user?.email, selectedClient],
     enabled: !!selectedClient,
     queryFn: async () => {
       const [summary, movements] = await Promise.all([
@@ -169,7 +169,7 @@ export default function CashFlow() {
       toast.success(editingMovementId ? "Movimentação atualizada com sucesso!" : "Movimentação adicionada com sucesso!");
       setIsAddMovementDialogOpen(false);
       resetForm();
-      void queryClient.invalidateQueries({ queryKey: ["cash-flow-movements", selectedClient] });
+      void queryClient.invalidateQueries({ queryKey: ["cash-flow-movements", user?.email, selectedClient] });
     } catch {
       toast.error("Erro ao salvar movimentação");
     } finally {
@@ -186,7 +186,7 @@ export default function CashFlow() {
       toast.success("Movimentação excluída com sucesso!");
       setIsDeleteDialogOpen(false);
       setSelectedMovement(null);
-      void queryClient.invalidateQueries({ queryKey: ["cash-flow-movements", selectedClient] });
+      void queryClient.invalidateQueries({ queryKey: ["cash-flow-movements", user?.email, selectedClient] });
     } catch {
       toast.error("Erro ao excluir movimentação");
     } finally {
