@@ -49,11 +49,11 @@ const bpoMenuItems = [
   { icon: FileText, label: "Relatórios", path: "/bpo/reports" },
 ];
 
-const usersMenuItem = { icon: UserCog, label: "Usuários", path: "/bpo/users" };
+const usersMenuItem = { icon: UserCog, label: "Usuários dos clientes", path: "/bpo/users" };
 
 const platformMenuItems = [
   { icon: Shield, label: "Visão geral", path: "/bpo/admin" },
-  { icon: UserCog, label: "Usuários e acessos", path: "/bpo/users" },
+  { icon: UserCog, label: "Administradores", path: "/bpo/admin/users" },
   { icon: Users, label: "Assinantes", path: "/bpo/admin/assinantes" },
   { icon: CreditCard, label: "Planos da plataforma", path: "/bpo/admin/plans" },
   { icon: Receipt, label: "Pagamentos", path: "/bpo/admin/payments" },
@@ -122,7 +122,7 @@ export default function BpoLayout({ children }: BpoLayoutProps) {
   const workspaceMenuItems = [
     ...bpoMenuItems,
     ...(isAdmin || isSuperAdmin ? [{ icon: Building2, label: "Minha empresa", path: "/bpo/minha-empresa" }] : []),
-    ...(isAdmin ? [usersMenuItem] : []),
+    ...(isAdmin || isSuperAdmin ? [usersMenuItem] : []),
     ...(user?.selfRegistered ? [{ icon: CreditCard, label: "Minha assinatura", path: "/dashboard/subscription" }] : []),
   ];
   const homePath = isSuperAdmin ? "/bpo/admin" : "/bpo/dashboard";

@@ -123,6 +123,10 @@ function BpoHome() {
   return <Redirect to={getRedirectPath(user?.role)} />;
 }
 
+function PlatformUsers() {
+  return <BpoUsers platform />;
+}
+
 function Router() {
   return (
     <Switch>
@@ -187,6 +191,9 @@ function Router() {
       </Route>
       <Route path="/bpo/plans">
         {() => <ProtectedRoute component={BpoPlans} superAdminOnly />}
+      </Route>
+      <Route path="/bpo/admin/users">
+        {() => <ProtectedRoute component={PlatformUsers} superAdminOnly />}
       </Route>
       <Route path="/bpo/users">
         {() => <ProtectedRoute component={BpoUsers} adminOnly />}

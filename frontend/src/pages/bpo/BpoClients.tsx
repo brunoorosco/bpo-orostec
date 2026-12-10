@@ -38,21 +38,12 @@ interface Plan {
   price: number;
 }
 
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  active: boolean;
-}
-
 export default function BpoClients() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const canEdit = user?.role === "ADMIN" || isSuperAdmin;
   const [clients, setClients] = useState<Client[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
@@ -73,7 +64,6 @@ export default function BpoClients() {
     monthlyValue: "",
     status: "active",
     notes: "",
-    responsibleId: "",
   });
 
   useEffect(() => {
@@ -83,19 +73,14 @@ export default function BpoClients() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [clientsResult, plansResult, usersResult] = await Promise.allSettled([
+      const [clientsResult, plansResult] = await Promise.allSettled([
         api.get<Client[]>('/clients'),
         canEdit ? api.get<Plan[]>('/plans') : undefined,
-        isSuperAdmin ? api.get<User[]>('/users') : undefined,
       ]);
 
       if (clientsResult.status === "rejected") throw clientsResult.reason;
       setClients(clientsResult.value.data);
       setPlans(plansResult.status === "fulfilled" ? plansResult.value?.data ?? [] : []);
-      setUsers(usersResult.status === "fulfilled"
-        ? usersResult.value?.data.filter(account => account.active && account.role !== "USER") ?? []
-        : []);
-
     } catch (error: any) {
       console.error('Erro ao carregar dados:', error);
       toast.error('Erro ao carregar dados');
@@ -219,7 +204,6 @@ export default function BpoClients() {
       monthlyValue: client.monthlyValue.toString(),
       status: client.status,
       notes: client.notes || "",
-      responsibleId: client.responsible?.id || "",
     });
     setIsEditDialogOpen(true);
   };
@@ -245,8 +229,7 @@ export default function BpoClients() {
       monthlyValue: "",
       status: "active",
       notes: "",
-      responsibleId: "",
-    });
+      });
   };
 
   const filteredClients = clients.filter(client =>
@@ -510,23 +493,6 @@ export default function BpoClients() {
                   </SelectContent>
                 </Select>
               </div>
-              {isSuperAdmin && (
-              <div>
-                <Label>Responsável</Label>
-                <Select value={formData.responsibleId} onValueChange={(value) => setFormData({...formData, responsibleId: value})}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione um responsável" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {users.map(user => (
-                      <SelectItem key={user.id} value={user.id}>
-                        {user.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              )}
               <div className="col-span-2">
                 <Label>Observações</Label>
                 <Textarea value={formData.notes} onChange={(e) => setFormData({...formData, notes: e.target.value})} rows={3} />
