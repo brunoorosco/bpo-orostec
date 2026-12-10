@@ -1,5 +1,5 @@
 import ClientSelect from "@/components/ClientSelect";
-import { formatAccountDate } from "@/lib/financial-accounts";
+import { formatAccountDate, todayInBrazil } from "@/lib/financial-accounts";
 import { balanceTextColor } from "@/lib/finance-colors";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -121,7 +121,7 @@ export default function CashFlow() {
     type: "entrada" as "entrada" | "saida",
     description: "",
     amount: "",
-    date: "",
+    date: todayInBrazil(),
     category: "",
     document: "",
     observation: "",
@@ -133,7 +133,7 @@ export default function CashFlow() {
       type: "entrada",
       description: "",
       amount: "",
-      date: "",
+      date: todayInBrazil(),
       category: "",
       document: "",
       observation: "",
