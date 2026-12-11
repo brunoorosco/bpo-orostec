@@ -40,7 +40,6 @@ import Reconciliation from "./pages/bpo/Reconciliation";
 import ReconciliationDetail from "./pages/bpo/ReconciliationDetail";
 import CashFlow from "./pages/bpo/CashFlow";
 import FinancialAccounts from "./pages/bpo/FinancialAccounts";
-import BpoPlans from "./pages/bpo/Plans";
 import BpoUsers from "./pages/bpo/Users";
 
 // Admin pages (SaaS)
@@ -193,7 +192,7 @@ function Router() {
         )}
       </Route>
       <Route path="/bpo/plans">
-        {() => <ProtectedRoute component={BpoPlans} superAdminOnly />}
+        <Redirect to="/bpo/admin/plans" replace />
       </Route>
       <Route path="/bpo/admin/users">
         {() => <ProtectedRoute component={PlatformUsers} superAdminOnly />}

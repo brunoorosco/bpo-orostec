@@ -9,7 +9,6 @@ const routeNames: Record<string, string> = {
   "/bpo/contas": "Contas a pagar e receber",
   "/bpo/cashflow": "Fluxo de Caixa",
   "/bpo/reports": "Relatórios",
-  "/bpo/plans": "Planos",
   "/bpo/users": "Usuários dos clientes",
   "/bpo/admin/users": "Administradores",
   "/profile": "Perfil",
