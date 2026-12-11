@@ -57,7 +57,6 @@ const platformMenuItems = [
   { icon: Users, label: "Assinantes", path: "/bpo/admin/assinantes" },
   { icon: CreditCard, label: "Planos da plataforma", path: "/bpo/admin/plans" },
   { icon: Receipt, label: "Pagamentos", path: "/bpo/admin/payments" },
-  { icon: CreditCard, label: "Planos BPO", path: "/bpo/plans" },
 ];
 
 function NavLink({
